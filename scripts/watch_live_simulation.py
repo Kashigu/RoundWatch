@@ -82,7 +82,7 @@ def ensure_carla_running() -> None:
 
 def run_live_watch(
     map_name: str = "roundabout_2lane",
-    fps: int = 20,
+    fps: int = 30,
 ) -> None:
     dt = 1.0 / fps
     spec = get_map(map_name)
@@ -373,6 +373,6 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Live CARLA + SUMO roundabout monitor")
     parser.add_argument("--map", default="roundabout_2lane", choices=sorted(MAPS), help="roundabout scenario to co-simulate")
-    parser.add_argument("--fps", type=int, default=20)
+    parser.add_argument("--fps", type=int, default=30)
     args = parser.parse_args()
     run_live_watch(map_name=args.map, fps=args.fps)

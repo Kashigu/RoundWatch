@@ -14,10 +14,10 @@ simulation:
   timeout_seconds: 10.0
   map_name: "Town03"
   synchronous_mode: true
-  fixed_delta_seconds: 0.05 # 20 FPS
+  fixed_delta_seconds: 0.033333 # 30 FPS
   sumo:
     enabled: true
-    step_length: 0.05
+    step_length: 0.033333
     config_file: "data/sumo/roundabout.sumocfg"
 
 camera:
