@@ -31,6 +31,7 @@ from src.evaluation.benchmark import run_benchmark_report
 from src.perception.detector import VehicleDetector
 from src.perception.homography import RoadwayHomography
 from src.perception.tracker import DynamicMultiCameraTracker
+from src.simulation.maps import get_map, load_homographies
 from src.visualization.ar_overlay import AROverlayEngine
 
 
@@ -65,8 +66,9 @@ def world_to_camera_view(pt_world, cam_pos, cam_rot, fov=90.0, w=1280, h=720):
 
 
 def run_full_pipeline(
-    video_path: str = "data/recordings/carla_sumo_roundabout.mp4",
-    homography_path: str = "configs/homography_town03.json",
+    map_name: str = "roundabout_2lane",
+    video_path: Optional[str] = None,
+    homography_path: Optional[str] = None,
     model_path: str = "models/compliance_mlp.pt",
     output_dir: str = "output",
 ) -> Dict[str, Any]:
@@ -74,22 +76,34 @@ def run_full_pipeline(
     print("ROUNDWATCH: END-TO-END AUTOMATED PIPELINE EXECUTION")
     print("=" * 65)
 
-    video_file = Path(video_path)
-    if not video_file.exists():
-        video_file = Path("data/mock/synthetic_roundabout_feed.mp4")
+    spec = get_map(map_name)
+
+    if video_path is None:
+        cand_map_video = Path(f"data/recordings/carla_sumo_{map_name}.mp4")
+        cand_default_video = Path("data/recordings/carla_sumo_roundabout.mp4")
+        if cand_map_video.exists():
+            video_file = cand_map_video
+        elif cand_default_video.exists():
+            video_file = cand_default_video
+        else:
+            video_file = Path("data/mock/synthetic_roundabout_feed.mp4")
+    else:
+        video_file = Path(video_path)
+        if not video_file.exists():
+            video_file = Path("data/mock/synthetic_roundabout_feed.mp4")
+
+    print(f"[Pipeline] Scenario Map: {spec.name} ({spec.description})")
     print(f"[Pipeline] Source Video: {video_file}")
 
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
     # 1. Initialize Homography & Geometry
-    geom = RoundaboutGeometry()
-    homography_south = RoadwayHomography()
-    homography_north = RoadwayHomography()
-
-    if Path(homography_path).exists():
-        with open(homography_path, "r") as f:
+    geom = RoundaboutGeometry(**spec.geometry)
+    if homography_path and Path(homography_path).exists():
+        with open(homography_path, "r", encoding="utf-8") as f:
             cfg = json.load(f)
+        homography_south, homography_north = RoadwayHomography(), RoadwayHomography()
         if "cameras_720" in cfg:
             s_cfg = cfg["cameras_720"]["cam_south"]
             n_cfg = cfg["cameras_720"]["cam_north"]
@@ -97,12 +111,12 @@ def run_full_pipeline(
             homography_south.H_inv = np.array(s_cfg["H_inv_matrix"], dtype=np.float64)
             homography_north.H = np.array(n_cfg["H_matrix"], dtype=np.float64)
             homography_north.H_inv = np.array(n_cfg["H_inv_matrix"], dtype=np.float64)
+    else:
+        homography_south, homography_north = load_homographies(spec)
 
-    # 2. Camera Extrinsics (Splitter Island High-Mast Poles)
-    cam_pos_s = [0.71, -26.2, 11.5]
-    cam_rot_s = [-28.0, 88.0, 0.0]
-    cam_pos_n = [-2.31, 27.2, 11.5]
-    cam_rot_n = [-28.0, -80.0, 0.0]
+    # 2. Camera Extrinsics
+    cam_pos_s, cam_rot_s = spec.cam_south.position, spec.cam_south.rotation
+    cam_pos_n, cam_rot_n = spec.cam_north.position, spec.cam_north.rotation
 
     # 3. Cross-camera ID fusion on top of per-camera BoT-SORT tracks (no GT, IDs assigned on the fly)
     tracker = DynamicMultiCameraTracker(
@@ -112,6 +126,8 @@ def run_full_pipeline(
         cam_rot_n=cam_rot_n,
         max_age_frames=45,
         min_hits=3,
+        roi_center=spec.tracking_roi[0],
+        roi_radius=spec.tracking_roi[1],
     )
 
     # 4. YOLOv8 + BoT-SORT per camera (one instance each: BoT-SORT state is per stream)
@@ -276,4 +292,13 @@ def run_full_pipeline(
 
 
 if __name__ == "__main__":
-    run_full_pipeline()
+    import argparse
+    from src.simulation.maps import MAPS
+
+    parser = argparse.ArgumentParser(description="End-to-End RoundWatch Pipeline")
+    parser.add_argument("--map", default="roundabout_2lane", choices=sorted(MAPS), help="Map scenario to evaluate")
+    parser.add_argument("--video", default=None, help="Input video file path")
+    parser.add_argument("--output-dir", default="output", help="Output directory")
+    args = parser.parse_args()
+
+    run_full_pipeline(map_name=args.map, video_path=args.video, output_dir=args.output_dir)
