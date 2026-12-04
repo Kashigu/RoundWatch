@@ -36,14 +36,10 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Project generated data & large media
-data/recordings/
-data/yolo_benchmark/
-data/mock/*.mp4
-output/
-runs/
-models/*.pt
-models/*.onnx
+# Everything generated (recordings, datasets, pipeline output, Ultralytics runs): see
+# scripts/runtime_paths.py. Deleting work/ loses nothing that cannot be re-created.
+work/
+# Model weights live in models/ (only classifier_metrics.json is tracked)
 *.pt
 *.onnx
 
@@ -54,6 +50,3 @@ htmlcov/
 
 # Generated alternative SUMO demands (scripts/record_tracking_dataset.py --route-seed)
 data/sumo/roundabout_2lane/_gen_*
-# Recorded evaluation / training datasets (large)
-data/eval/
-data/yolo_carla/

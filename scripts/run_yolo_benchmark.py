@@ -2,15 +2,15 @@
 
 Runs every combination of dataset x model x image size and writes
 ``summary.json`` (all metrics, per class) and ``summary.md`` (tables) to
-``runs/benchmark/<name>/``. By default it compares YOLOv8 and YOLO11
+``work/runs/benchmark/<name>/``. By default it compares YOLOv8 and YOLO11
 (nano and small) at 1920 px; missing weights are downloaded to the project root.
 
 Examples:
     # every val_*fps dataset of one recording, default models and image size
-    python scripts/run_yolo_benchmark.py data/yolo_benchmark/clear_noon_02
+    python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02
 
     # specific datasets, chosen models and several image sizes
-    python scripts/run_yolo_benchmark.py data/yolo_benchmark/clear_noon_02/val_20fps \\
+    python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02/val_20fps \\
         --models yolov8s yolo11s --imgsz 640 1280 1920
 """
 
@@ -24,7 +24,7 @@ import time
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.runtime_paths import PROJECT_ROOT
+from scripts.runtime_paths import PROJECT_ROOT, RUNS_DIR, model_path
 
 # COCO-pretrained detectors compared by default: YOLOv8 and its successor YOLO11.
 DEFAULT_MODELS = ["yolov8n", "yolov8s", "yolo11n", "yolo11s"]
@@ -70,9 +70,7 @@ def default_device() -> str:
 def validate(model_name: str, dataset: Path, imgsz: int, device: str, out_dir: Path) -> dict[str, Any]:
     from ultralytics import YOLO
 
-    weights = Path(model_name if model_name.endswith(".pt") else f"{model_name}.pt")
-    if not weights.is_absolute() and weights.parent == Path("."):
-        weights = PROJECT_ROOT / weights  # keep (and download) weights in the project root
+    weights = model_path(model_name)  # bare names live (and are downloaded) in models/
     model = YOLO(str(weights))
     started = time.perf_counter()
     metrics = model.val(
@@ -153,7 +151,7 @@ def main() -> None:
     )
     parser.add_argument("--imgsz", type=int, nargs="+", default=[1920])
     parser.add_argument("--device", default=None, help="'0' for GPU, 'cpu' (default: GPU if available)")
-    parser.add_argument("--name", default=None, help="Output folder name under runs/benchmark (default: dataset folder name)")
+    parser.add_argument("--name", default=None, help="Output folder name under work/runs/benchmark (default: dataset folder name)")
     args = parser.parse_args()
 
     datasets = find_datasets(args.datasets)
@@ -167,7 +165,7 @@ def main() -> None:
         name = datasets[0].parent.name
     else:
         name = "_".join(sorted(p.name for p in parents))
-    out_dir = PROJECT_ROOT / "runs" / "benchmark" / name
+    out_dir = RUNS_DIR / "benchmark" / name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     total = len(datasets) * len(args.models) * len(args.imgsz)

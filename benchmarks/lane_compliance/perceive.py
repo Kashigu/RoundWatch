@@ -11,7 +11,7 @@ Output: <recording>/perception/<tag>/
 <tag> encodes the settings (e.g. yolo11s_1280x720_auto) so several configurations can coexist.
 
 Usage (run after the recording has finished; CARLA does not need to be running):
-    python -m benchmarks.lane_compliance.perceive --recording data/eval/s101__roundabout_2lane__ClearNoon
+    python -m benchmarks.lane_compliance.perceive --recording work/eval/s101__roundabout_2lane__ClearNoon
 """
 
 from __future__ import annotations

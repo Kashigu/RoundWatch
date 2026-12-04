@@ -1,8 +1,8 @@
 """Evaluate the perception + tracking stack on a recorded ground-truth dataset.
 
 Usage:
-    .venv310\\Scripts\\python.exe scripts/eval_tracking.py --data data/eval/roundabout_2lane
-    .venv310\\Scripts\\python.exe scripts/eval_tracking.py --model yolov8m.pt --res 1920x1080 --imgsz 1920
+    python scripts/eval_tracking.py --data work/eval/roundabout_2lane
+    python scripts/eval_tracking.py --model yolov8m.pt --res 1920x1080 --imgsz 1920
 
 Writes the full report as JSON (--out) and prints a short summary.
 """
@@ -18,12 +18,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.chdir(Path(__file__).resolve().parents[1])
 
+from scripts.runtime_paths import EVAL_DIR, OUTPUT_DIR  # noqa: E402
 from src.evaluation.tracking_eval import EvalConfig, evaluate  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="data/eval/roundabout_2lane")
+    ap.add_argument("--data", default=str(EVAL_DIR / "roundabout_2lane"))
     ap.add_argument("--model", default="yolo11s.pt")
     ap.add_argument("--res", default="1280x720", help="resize frames before inference, e.g. 1280x720 or 1920x1080")
     ap.add_argument("--imgsz", type=int, default=None)
@@ -41,7 +42,7 @@ def main() -> int:
                      fusion={"max_age_frames": args.max_age, "min_hits": args.min_hits, "ground_point": args.ground_point,
                              "merge_duplicates": not args.no_merge}, max_frames=args.max_frames)
     r = evaluate(args.data, cfg)
-    out = Path(args.out or f"output/eval/{Path(args.model).stem}_{args.res}_{args.imgsz or 'auto'}.json")
+    out = Path(args.out) if args.out else OUTPUT_DIR / "eval" / f"{Path(args.model).stem}_{args.res}_{args.imgsz or 'auto'}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(r, indent=2), encoding="utf-8")
 

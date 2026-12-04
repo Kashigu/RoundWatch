@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import cv2
 import numpy as np
 
+from scripts.runtime_paths import OUTPUT_DIR
 from src.compliance.classifier import TrajectoryClassifier
 from src.compliance.geometry import RoundaboutGeometry
 from src.perception.homography import RoadwayHomography
@@ -45,7 +46,7 @@ class AROverlayEngine:
         self.alpha = alpha
 
         # Output directory for infraction evidence
-        self.evidence_dir = Path("output/infractions")
+        self.evidence_dir = OUTPUT_DIR / "infractions"
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
         self.saved_infractions: set = set()
 

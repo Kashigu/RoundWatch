@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from scripts.runtime_paths import MODELS_DIR, OUTPUT_DIR, RECORDINGS_DIR
+
 
 class TrackingBenchmark:
     """Computes CLEAR MOT multi-object tracking metrics against ground truth."""
@@ -145,10 +147,10 @@ class TrackingBenchmark:
 
 
 def run_benchmark_report(
-    gt_path: str = "data/recordings/carla_sumo_gt.json",
-    tracks_path: str = "output/tracks.json",
-    classifier_metrics_path: str = "models/classifier_metrics.json",
-    output_report_path: str = "output/benchmark_report.json",
+    gt_path: str = str(RECORDINGS_DIR / "carla_sumo_gt.json"),
+    tracks_path: str = str(OUTPUT_DIR / "tracks.json"),
+    classifier_metrics_path: str = str(MODELS_DIR / "classifier_metrics.json"),
+    output_report_path: str = str(OUTPUT_DIR / "benchmark_report.json"),
 ) -> Dict[str, Any]:
     """Compile end-to-end evaluation metrics into publication-ready report."""
     gt_file = Path(gt_path)
@@ -193,7 +195,7 @@ def run_benchmark_report(
         "elevation_ablation": elevation_ablation,
     }
 
-    Path("output").mkdir(parents=True, exist_ok=True)
+    Path(output_report_path).parent.mkdir(parents=True, exist_ok=True)
     with open(output_report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 

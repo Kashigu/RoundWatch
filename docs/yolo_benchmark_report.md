@@ -29,7 +29,7 @@ model size, the inference image size, and the frame sampling rate.
 |---|---|
 | Scene | CARLA 0.9.15 Town03 roundabout, SUMO-driven traffic, ClearNoon weather |
 | Camera | South pole camera, 1920×1080, 11.5 m high, pitch −28° |
-| Clip | 60 s at 20 fps (1200 frames), `data/recordings/carla_sumo_cam_south.mp4` |
+| Clip | 60 s at 20 fps (1200 frames), `work/recordings/carla_sumo_cam_south.mp4` |
 | Models | `yolov8n.pt`, `yolov8s.pt` (COCO-pretrained) |
 | Classes scored | `car` (COCO 2), `truck` (COCO 7) — no buses or motorcycles appear in the clip |
 | Validation | Ultralytics 8.4.208 `model.val()`, default conf 0.001 / IoU 0.7 |
@@ -211,13 +211,13 @@ on this hardware.
 
 ```powershell
 # Export a corrected dataset at N frames per second
-python scripts/export_yolo_benchmark.py --fps 5 --output-dir data/yolo_benchmark/fps/val_5fps
+python scripts/export_yolo_benchmark.py --fps 5 --output-dir work/yolo_benchmark/fps/val_5fps
 
 # Raw simulator boxes instead (for comparison)
-python scripts/export_yolo_benchmark.py --fps 1 --no-refine --output-dir data/yolo_benchmark/val
+python scripts/export_yolo_benchmark.py --fps 1 --no-refine --output-dir work/yolo_benchmark/val
 
 # Validate (GPU, full resolution)
-yolo val model=yolov8s.pt data=data/yolo_benchmark/fps/val_5fps/dataset.yaml imgsz=1920 device=0
+yolo val model=models/yolov8s.pt data=work/yolo_benchmark/fps/val_5fps/dataset.yaml imgsz=1920 device=0
 ```
 
 **Result files**
@@ -227,7 +227,7 @@ The numbers behind every table are committed in `docs/benchmark_results/`:
 - Sections 1–2: `original_recording/labels_and_imgsz_{640,1920}.json`
 - Section 3: `original_recording/fps_sweep.json`
 
-Plots and per-image predictions are written to `runs/` when a benchmark runs;
+Plots and per-image predictions are written to `work/runs/` when a benchmark runs;
 that folder is not committed.
 
 Later results with exact instance-segmentation labels (recording

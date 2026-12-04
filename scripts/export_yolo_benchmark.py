@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.runtime_paths import PROJECT_ROOT
+from scripts.runtime_paths import PROJECT_ROOT, RECORDINGS_DIR, YOLO_BENCHMARK_DIR
 
 COCO_NAMES = [
     "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
@@ -297,9 +297,9 @@ def export_dataset(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--video", type=Path, default=PROJECT_ROOT / "data/recordings/carla_sumo_cam_south.mp4")
-    parser.add_argument("--ground-truth", type=Path, default=PROJECT_ROOT / "data/recordings/carla_sumo_gt.json")
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "data/yolo_benchmark/val")
+    parser.add_argument("--video", type=Path, default=RECORDINGS_DIR / "carla_sumo_cam_south.mp4")
+    parser.add_argument("--ground-truth", type=Path, default=RECORDINGS_DIR / "carla_sumo_gt.json")
+    parser.add_argument("--output-dir", type=Path, default=YOLO_BENCHMARK_DIR / "val")
     parser.add_argument("--sample-every", type=int, default=20, help="Frames between samples (20 = 1 fps at 20 fps)")
     parser.add_argument(
         "--fps",

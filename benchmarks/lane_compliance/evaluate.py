@@ -16,7 +16,7 @@ Output:
     docs/benchmark_results/benchmark1/<recording>__<tag>.json and .md
 
 Usage:
-    python -m benchmarks.lane_compliance.evaluate --recording data/eval/s101__roundabout_2lane__ClearNoon
+    python -m benchmarks.lane_compliance.evaluate --recording work/eval/s101__roundabout_2lane__ClearNoon
     python -m benchmarks.lane_compliance.evaluate --recording ... --setups A        # no perception needed
 """
 

@@ -2,8 +2,8 @@
 
 Each run gets its own folder, so earlier recordings are never overwritten:
 
-    data/recordings/<name>/            videos + carla_sumo_gt.json
-    data/yolo_benchmark/<name>/val_<N>fps/   images, labels, dataset.yaml
+    work/recordings/<name>/            videos + carla_sumo_gt.json
+    work/yolo_benchmark/<name>/val_<N>fps/   images, labels, dataset.yaml
 
 Labels come from the instance-segmentation camera (exact visible boxes).
 ``--weather`` and ``--shake`` set the test conditions (rain, fog, wind-driven pole sway);
@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.export_yolo_benchmark import export_dataset
-from scripts.runtime_paths import PROJECT_ROOT
+from scripts.runtime_paths import PROJECT_ROOT, RECORDINGS_DIR, YOLO_BENCHMARK_DIR
 
 
 def parse_args() -> argparse.Namespace:
@@ -66,8 +66,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    recording_dir = PROJECT_ROOT / "data" / "recordings" / args.name
-    dataset_root = PROJECT_ROOT / "data" / "yolo_benchmark" / args.name
+    recording_dir = RECORDINGS_DIR / args.name
+    dataset_root = YOLO_BENCHMARK_DIR / args.name
     for path in (recording_dir, dataset_root):
         if path.exists() and any(path.iterdir()):
             raise SystemExit(f"{path} already exists and is not empty; choose another --name")

@@ -21,6 +21,7 @@ try:
 except ImportError:
     carla = None
 
+from scripts.runtime_paths import RECORDINGS_DIR
 from src.simulation.camera_rig import CameraRig
 
 
@@ -33,7 +34,7 @@ class CarlaScenarioRunner:
         port: int = 2000,
         fps: int = 20,
         camera_height: float = 8.0,
-        output_dir: str = "data/recordings",
+        output_dir: str = str(RECORDINGS_DIR),
     ) -> None:
         self.host = host
         self.port = port

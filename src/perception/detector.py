@@ -13,6 +13,8 @@ import warnings
 import cv2
 import numpy as np
 
+from scripts.runtime_paths import model_path
+
 try:
     from ultralytics import YOLO
     import torch
@@ -87,14 +89,14 @@ class VehicleDetector:
         self.confidence_thresh = confidence_thresh
         self.iou_thresh = iou_thresh
         self.device = _resolve_device(device)
-        self.model_name = model_name
+        self.model_name = str(model_path(model_name))  # bare names ("yolo11s.pt") live in models/
         # One box per vehicle: without this a van/truck is often boxed as both 'car' and 'truck',
         # which becomes two tracks and duplicate global IDs downstream.
         self.agnostic_nms = agnostic_nms
         self.imgsz = imgsz  # YOLO inference size; None = max(1280, frame size)
 
         if YOLO is not None:
-            self.model = YOLO(model_name)
+            self.model = YOLO(self.model_name)
         else:
             self.model = None
 

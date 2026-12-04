@@ -7,7 +7,7 @@ Steps:
     4. record with scripts/record_tracking_dataset.py (frames, exact boxes, positions, SUMO lanes)
     5. copy the scenario and its compiled files into the recording, so it is self-contained
 
-Output: data/eval/<scenario>__<map>__<weather>/ (git-ignored)
+Output: work/eval/<scenario>__<map>__<weather>/ (git-ignored)
     south/, north/, gt.jsonl, meta.json      from the recorder
     scenario/                                vehicles.csv, scenario.json, <map>/ (routes, cfg,
                                              compiled.json, dry_run.json = realized labels)
@@ -34,7 +34,7 @@ from typing import Sequence
 from benchmarks.lane_compliance.dry_run import dry_run
 from benchmarks.lane_compliance.scenario import load_scenario, scenario_dir
 from benchmarks.lane_compliance.sumo_maps import compile_scenario, get_adapter, validate_adapter
-from scripts.runtime_paths import PROJECT_ROOT
+from scripts.runtime_paths import EVAL_DIR, PROJECT_ROOT
 
 CARLA_HOST, CARLA_PORT = "127.0.0.1", 2000
 START_CARLA_BAT = PROJECT_ROOT / "scripts" / "start_carla.bat"
@@ -89,7 +89,7 @@ def record(scenario_name: str, map_name: str, weather: str = "ClearNoon", camera
     adapter = get_adapter(map_name)
     validate_adapter(adapter)
     scenario = load_scenario(scenario_name)
-    out = out or PROJECT_ROOT / "data" / "eval" / f"{scenario.name}__{adapter.name}__{weather}"
+    out = out or EVAL_DIR / f"{scenario.name}__{adapter.name}__{weather}"
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} already exists and is not empty")
 

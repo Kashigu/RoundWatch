@@ -8,6 +8,32 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = PROJECT_ROOT / ".env"
 
+# Where things live. Tracked inputs: configs/, data/sumo/, benchmarks/. Everything under WORK_DIR
+# is generated and git-ignored: deleting it loses nothing that cannot be re-created.
+MODELS_DIR = PROJECT_ROOT / "models"                # YOLO + classifier weights (*.pt git-ignored)
+WORK_DIR = PROJECT_ROOT / "work"
+RECORDINGS_DIR = WORK_DIR / "recordings"            # co-simulation videos + ground truth
+EVAL_DIR = WORK_DIR / "eval"                        # record_tracking_dataset.py clips, benchmark recordings
+YOLO_BENCHMARK_DIR = WORK_DIR / "yolo_benchmark"    # exported YOLO validation sets
+YOLO_DATASET_DIR = WORK_DIR / "yolo_carla"          # exported YOLO training sets
+MOCK_DIR = WORK_DIR / "mock"                        # MockRoundaboutGenerator output
+OUTPUT_DIR = WORK_DIR / "output"                    # pipeline results, AR video, infraction evidence
+RUNS_DIR = WORK_DIR / "runs"                        # Ultralytics validation output
+
+
+def model_path(name: str | Path) -> Path:
+    """Weights file for ``name``.
+
+    A bare name ("yolo11s.pt" or "yolo11s") is looked up in models/; a path with a folder is
+    used as given, relative paths resolved from the repository root.
+    """
+    path = Path(name)
+    if not path.suffix:
+        path = path.with_suffix(".pt")
+    if path.parent == Path("."):
+        return MODELS_DIR / path.name
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
 
 def load_dotenv(path: Path = ENV_FILE) -> None:
     """Load KEY=VALUE entries without overriding variables already in the environment."""
@@ -46,13 +72,6 @@ def configured_path(name: str, default: str | Path | None = None) -> Path:
     path = Path(value).expanduser()
     if not path.is_absolute():
         path = PROJECT_ROOT / path
-    return path
-
-
-def artifact_directory() -> Path:
-    """Return the configured artifact output directory, creating it if needed."""
-    path = configured_path("ARTIFACT_DIR", PROJECT_ROOT / "output" / "artifacts")
-    path.mkdir(parents=True, exist_ok=True)
     return path
 
 

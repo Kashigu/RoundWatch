@@ -31,20 +31,21 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath("."))
 
+from scripts.runtime_paths import OUTPUT_DIR, RECORDINGS_DIR
 from src.compliance.geometry import RoundaboutGeometry
 from src.perception.homography import RoadwayHomography
 from src.visualization.ar_overlay import AROverlayEngine
 
 
 def launch_viewer(
-    raw_video_path: str = "output/roundwatch_ar_annotated.mp4",
-    compliance_path: str = "output/compliance_results.json",
-    tracks_path: str = "output/tracks.json",
+    raw_video_path: str = str(OUTPUT_DIR / "roundwatch_ar_annotated.mp4"),
+    compliance_path: str = str(OUTPUT_DIR / "compliance_results.json"),
+    tracks_path: str = str(OUTPUT_DIR / "tracks.json"),
     homography_path: str = "configs/homography_town03.json",
 ) -> None:
     v_path = Path(raw_video_path)
     if not v_path.exists():
-        fallback = Path("data/recordings/carla_sumo_roundabout.mp4")
+        fallback = RECORDINGS_DIR / "carla_sumo_roundabout.mp4"
         if fallback.exists():
             v_path = fallback
         else:

@@ -24,6 +24,7 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, TensorDataset
 
+from scripts.runtime_paths import MODELS_DIR
 from src.compliance.classifier import ComplianceMLP, TrajectoryClassifier
 from src.compliance.feature_extractor import TrajectoryFeatureExtractor
 from src.compliance.geometry import RoundaboutGeometry
@@ -227,8 +228,8 @@ def train_model() -> Dict[str, Any]:
         acc = correct / total
         if acc > best_acc:
             best_acc = acc
-            os.makedirs("models", exist_ok=True)
-            torch.save(model.state_dict(), "models/compliance_mlp.pt")
+            MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            torch.save(model.state_dict(), MODELS_DIR / "compliance_mlp.pt")
 
         if epoch % 5 == 0 or epoch == 30:
             avg_loss = total_loss / len(train_idx)
@@ -277,7 +278,7 @@ def train_model() -> Dict[str, Any]:
         "classes": classes,
     }
 
-    with open("models/classifier_metrics.json", "w") as f:
+    with open(MODELS_DIR / "classifier_metrics.json", "w") as f:
         json.dump(results, f, indent=2)
 
     print("\n" + "=" * 60)

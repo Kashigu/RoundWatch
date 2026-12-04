@@ -15,7 +15,7 @@ import time
 import cv2
 import numpy as np
 
-from runtime_paths import configure_sumo_environment, configured_path
+from runtime_paths import MODELS_DIR, configure_sumo_environment, configured_path
 
 CARLA_ROOT = configured_path("CARLA_ROOT")
 SUMO_HOME = configure_sumo_environment()
@@ -159,7 +159,7 @@ def run_live_watch(
     geom = RoundaboutGeometry(**spec.geometry)
     homography_south, homography_north = load_homographies(spec)
 
-    classifier = TrajectoryClassifier(model_path="models/compliance_mlp.pt", geometry=geom)
+    classifier = TrajectoryClassifier(model_path=str(MODELS_DIR / "compliance_mlp.pt"), geometry=geom)
     ar_engine_south = AROverlayEngine(geometry=geom, homography=homography_south)
     ar_engine_north = AROverlayEngine(geometry=geom, homography=homography_north)
 

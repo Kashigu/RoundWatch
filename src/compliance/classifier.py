@@ -23,6 +23,7 @@ except ImportError:
     nn = None
     F = None
 
+from scripts.runtime_paths import MODELS_DIR
 from src.compliance.feature_extractor import TrajectoryFeatureExtractor
 from src.compliance.geometry import RoundaboutGeometry
 
@@ -72,7 +73,7 @@ class TrajectoryClassifier:
 
     def __init__(
         self,
-        model_path: Optional[str] = "models/compliance_mlp.pt",
+        model_path: Optional[str] = str(MODELS_DIR / "compliance_mlp.pt"),
         geometry: Optional[RoundaboutGeometry] = None,
         device: Optional[str] = None,
     ) -> None:

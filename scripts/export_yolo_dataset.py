@@ -5,8 +5,8 @@ Labels are the visible vehicle boxes from CARLA instance segmentation, using COC
 stock COCO weights in VehicleDetector.
 
 Usage:
-    .venv310\\Scripts\\python.exe scripts/export_yolo_dataset.py --train data/eval/train_a data/eval/train_b \\
-        --val data/eval/val --out data/yolo_carla --stride 4
+    python scripts/export_yolo_dataset.py --train work/eval/train_a work/eval/train_b \\
+        --val work/eval/val --out work/yolo_carla --stride 4
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", nargs="+", required=True)
     ap.add_argument("--val", nargs="+", required=True)
-    ap.add_argument("--out", default="data/yolo_carla")
+    ap.add_argument("--out", default="work/yolo_carla")
     ap.add_argument("--stride", type=int, default=4, help="use every Nth frame (consecutive frames are near-duplicates)")
     ap.add_argument("--min-px", type=int, default=60, help="min visible pixels for a label")
     ap.add_argument("--min-side", type=int, default=5)

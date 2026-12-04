@@ -26,9 +26,11 @@ Python scripts load `.env` automatically, and the batch launchers read it as wel
 The local `.env` is ignored by Git; do not commit machine-specific paths.
 
 Repository-owned files such as maps and route configs remain relative to the
-repository and do not need per-machine configuration. Capture/inspection scripts
-write to `output/artifacts` by default; set `ARTIFACT_DIR` to change it. Set
-`TRANSCRIPT_FILE` only when using the one-off transcript inspection scripts.
+repository and do not need per-machine configuration. Model weights go in
+`models/` (`yolo11s.pt` etc.; Ultralytics downloads missing official weights
+there). Everything the code generates (recordings, datasets, pipeline output,
+Ultralytics runs) goes under the git-ignored `work/` folder; the locations are
+defined once in `scripts/runtime_paths.py`.
 
 ## 2. Toolchain
 
@@ -78,8 +80,8 @@ rates, default 1), `--camera north`, `--save-masks` (keep segmentation PNGs).
 `--name` defaults to the current date and time; an existing non-empty name is
 refused, so earlier recordings are never overwritten.
 
-The recording is saved under `data/recordings/<name>`; sampled images, labels,
-and `dataset.yaml` are written under `data/yolo_benchmark/<name>/val_<N>fps`.
+The recording is saved under `work/recordings/<name>`; sampled images, labels,
+and `dataset.yaml` are written under `work/yolo_benchmark/<name>/val_<N>fps`.
 The labels use COCO
 class IDs (car `2`, motorcycle `3`, bus `5`, truck `7`) to match pretrained
 YOLOv8 weights.
@@ -107,9 +109,9 @@ the benchmark compares `yolov8n`, `yolov8s`, `yolo11n` and `yolo11s` at
 1920 px; missing weights are downloaded to the project root.
 
 ```powershell
-python scripts/run_yolo_benchmark.py data/yolo_benchmark/clear_noon_02
-python scripts/run_yolo_benchmark.py data/yolo_benchmark/clear_noon_02/val_20fps --models yolov8s yolo11s --imgsz 640 1280 1920
+python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02
+python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02/val_20fps --models yolov8s yolo11s --imgsz 640 1280 1920
 ```
 
 Results (per-run plots, `summary.json`, and `summary.md` with a per-run table
-and a model-comparison table) are written to `runs/benchmark/<name>/`.
+and a model-comparison table) are written to `work/runs/benchmark/<name>/`.

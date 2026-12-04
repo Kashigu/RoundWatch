@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
-from scripts.runtime_paths import configure_sumo_environment, configured_path
+from scripts.runtime_paths import RECORDINGS_DIR, configure_sumo_environment, configured_path
 
 # Ensure SUMO and CARLA integration modules are accessible
 sumo_home = configure_sumo_environment()
@@ -51,7 +51,7 @@ class CarlaSumoCoSimulationRecorder:
         carla_port: int = 2000,
         fps: int = 20,
         camera_height: float = 12.0,
-        output_dir: str = "data/recordings",
+        output_dir: str = str(RECORDINGS_DIR),
         instance_labels: bool = True,
         save_instance_masks: bool = False,
         min_visible_pixels: int = 25,

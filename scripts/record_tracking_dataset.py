@@ -5,7 +5,7 @@ co-located instance-segmentation camera, the *visible* 2-D box of every vehicle 
 the fountain, trees or other vehicles is accounted for). It also stores each vehicle's true world
 position and its SUMO id (which carries the compliance label on roundabout_2lane).
 
-Output (default data/eval/<map>/):
+Output (default work/eval/<map>/):
     south/000123.jpg, north/000123.jpg   camera frames
     gt.jsonl                             one JSON line per frame (see FRAME FORMAT below)
     meta.json                            map, camera poses, resolution, fps
@@ -18,7 +18,7 @@ Usage (CARLA server running):
     .venv310\\Scripts\\python.exe scripts/record_tracking_dataset.py --seconds 90
     # condition clips for the YOLO benchmark: real rain / night, one camera, traffic fast-forwarded
     .venv310\\Scripts\\python.exe scripts/record_tracking_dataset.py --weather HardRainNoon --cameras south \\
-        --seconds 30 --sumo-warmup 20 --route-seed 101 --out data/eval/cond_s101_HardRainNoon
+        --seconds 30 --sumo-warmup 20 --route-seed 101 --out work/eval/cond_s101_HardRainNoon
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from runtime_paths import PROJECT_ROOT, configure_sumo_environment, configured_path
+from runtime_paths import EVAL_DIR, PROJECT_ROOT, configure_sumo_environment, configured_path
 
 CARLA_ROOT = configured_path("CARLA_ROOT")
 SUMO_HOME = configure_sumo_environment()
@@ -186,7 +186,7 @@ def main() -> int:
 
     spec = get_map(args.map)
     W, H = (int(v) for v in args.res.lower().split("x"))
-    out = Path(args.out or f"data/eval/{spec.name}")
+    out = Path(args.out) if args.out else EVAL_DIR / spec.name
     for cam in args.cameras:
         (out / cam).mkdir(parents=True, exist_ok=True)
     dt = 0.05

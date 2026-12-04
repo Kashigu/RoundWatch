@@ -18,7 +18,7 @@ from pathlib import Path
 
 import cv2
 
-from runtime_paths import PROJECT_ROOT, configure_sumo_environment, configured_path
+from runtime_paths import OUTPUT_DIR, PROJECT_ROOT, configure_sumo_environment, configured_path
 
 CARLA_ROOT = configured_path("CARLA_ROOT")
 SUMO_HOME = configure_sumo_environment()
@@ -41,7 +41,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="roundabout_2lane")
     ap.add_argument("--seconds", type=float, default=60.0)
-    ap.add_argument("--out", default="output/verify_roundabout_2lane")
+    ap.add_argument("--out", default=str(OUTPUT_DIR / "verify_roundabout_2lane"))
     args = ap.parse_args()
 
     spec = get_map(args.map)

@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Tuple
 import cv2
 import numpy as np
 
+from scripts.runtime_paths import MOCK_DIR
+
 
 class MockRoundaboutGenerator:
     """Generates continuous 3-phase vehicle trajectories (Entry -> Circulate -> Exit)."""
@@ -516,7 +518,7 @@ class MockRoundaboutGenerator:
 
 
 def run_generator(
-    output_dir: str = "data/mock",
+    output_dir: str = str(MOCK_DIR),
     num_vehicles: int = 16,
     duration_sec: float = 32.0,
     fps: int = 20,

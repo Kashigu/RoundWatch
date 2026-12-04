@@ -25,6 +25,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath("."))
 
+from scripts.runtime_paths import MOCK_DIR, MODELS_DIR, OUTPUT_DIR, RECORDINGS_DIR
 from src.compliance.classifier import TrajectoryClassifier
 from src.compliance.geometry import RoundaboutGeometry
 from src.evaluation.benchmark import run_benchmark_report
@@ -65,10 +66,10 @@ def world_to_camera_view(pt_world, cam_pos, cam_rot, fov=90.0, w=1280, h=720):
 
 
 def run_full_pipeline(
-    video_path: str = "data/recordings/carla_sumo_roundabout.mp4",
+    video_path: str = str(RECORDINGS_DIR / "carla_sumo_roundabout.mp4"),
     homography_path: str = "configs/homography_town03.json",
-    model_path: str = "models/compliance_mlp.pt",
-    output_dir: str = "output",
+    model_path: str = str(MODELS_DIR / "compliance_mlp.pt"),
+    output_dir: str = str(OUTPUT_DIR),
 ) -> Dict[str, Any]:
     print("=" * 65)
     print("ROUNDWATCH: END-TO-END AUTOMATED PIPELINE EXECUTION")
@@ -76,7 +77,7 @@ def run_full_pipeline(
 
     video_file = Path(video_path)
     if not video_file.exists():
-        video_file = Path("data/mock/synthetic_roundabout_feed.mp4")
+        video_file = MOCK_DIR / "synthetic_roundabout_feed.mp4"
     print(f"[Pipeline] Source Video: {video_file}")
 
     out_path = Path(output_dir)
@@ -261,7 +262,7 @@ def run_full_pipeline(
     # Benchmark report
     benchmark_report = run_benchmark_report(
         tracks_path=str(tracks_json_path),
-        classifier_metrics_path="models/classifier_metrics.json",
+        classifier_metrics_path=str(MODELS_DIR / "classifier_metrics.json"),
         output_report_path=str(out_path / "benchmark_report.json"),
     )
 

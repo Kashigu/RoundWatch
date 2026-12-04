@@ -57,7 +57,7 @@ python -m benchmarks.lane_compliance.record --scenario s101 --map roundabout_2la
 python -m benchmarks.lane_compliance.record --scenario s101 --map town03 --weather HardRainNoon
 ```
 
-Recordings go to `data/eval/<scenario>__<map>__<weather>/` (git-ignored) and
+Recordings go to `work/eval/<scenario>__<map>__<weather>/` (git-ignored) and
 contain a copy of the scenario, so each one is self-contained. Each frame in
 `gt.jsonl` also stores every car's `sumo_edge` and `sumo_lane` (0 = outer).
 
@@ -79,10 +79,10 @@ violation counts as a false accusation.
 
 ```powershell
 # Close CARLA first: perception on the same GPU as CARLA runs ~100x slower.
-python -m benchmarks.lane_compliance.evaluate --recording data/eval/s101__roundabout_2lane__ClearNoon
+python -m benchmarks.lane_compliance.evaluate --recording work/eval/s101__roundabout_2lane__ClearNoon
 
 # Setup A only (no GPU needed)
-python -m benchmarks.lane_compliance.evaluate --recording data/eval/s101__roundabout_2lane__ClearNoon --setups A
+python -m benchmarks.lane_compliance.evaluate --recording work/eval/s101__roundabout_2lane__ClearNoon --setups A
 ```
 
 Perception runs once per recording and configuration and is cached in

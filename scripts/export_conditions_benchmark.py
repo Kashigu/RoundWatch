@@ -1,12 +1,12 @@
-"""Export the recorded ground-truth clips in data/eval/ as YOLO validation sets, per condition.
+"""Export the recorded ground-truth clips in work/eval/ as YOLO validation sets, per condition.
 
-Each clip in ``data/eval/<clip>/`` (frames in ``<camera>/NNNNNN.jpg``, labels in ``gt.jsonl``
+Each clip in ``work/eval/<clip>/`` (frames in ``<camera>/NNNNNN.jpg``, labels in ``gt.jsonl``
 with instance-segmentation ``vis_box`` per camera, weather in ``meta.json``) becomes one
 dataset. ``--shake`` adds copies with simulated wind sway of the pole camera (``PoleSway``
 applied as a rotation homography plus motion blur; labels warped with the same homography).
 
-Output: ``data/yolo_benchmark/<name>/<clip>_<weather>[_shake<deg>]/{images,labels,dataset.yaml}``,
-ready for ``scripts/run_yolo_benchmark.py data/yolo_benchmark/<name>``.
+Output: ``work/yolo_benchmark/<name>/<clip>_<weather>[_shake<deg>]/{images,labels,dataset.yaml}``,
+ready for ``scripts/run_yolo_benchmark.py work/yolo_benchmark/<name>``.
 
 Example:
     .venv310\\Scripts\\python.exe scripts/export_conditions_benchmark.py --fps 2 --shake 0.5 1.0 --shake-clips train_s101_ClearNoon
@@ -24,7 +24,7 @@ import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.export_yolo_benchmark import COCO_NAMES, class_id_for_vehicle, yolo_annotation
-from scripts.runtime_paths import PROJECT_ROOT
+from scripts.runtime_paths import EVAL_DIR, PROJECT_ROOT, YOLO_BENCHMARK_DIR
 from src.simulation.conditions import PoleSway, shake_frame
 
 
@@ -86,9 +86,9 @@ def export_clip(clip: Path, out_dir: Path, camera: str, fps: float, shake: float
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--eval-root", type=Path, default=PROJECT_ROOT / "data" / "eval")
+    ap.add_argument("--eval-root", type=Path, default=EVAL_DIR)
     ap.add_argument("--clips", nargs="*", default=None, help="Clip folder names (default: all with meta.json + gt.jsonl)")
-    ap.add_argument("--name", default="conditions", help="Output folder under data/yolo_benchmark")
+    ap.add_argument("--name", default="conditions", help="Output folder under work/yolo_benchmark")
     ap.add_argument("--camera", choices=("south", "north"), default="south")
     ap.add_argument("--fps", type=float, default=2.0, help="Sampling rate (default 2)")
     ap.add_argument("--shake", type=float, nargs="*", default=[], help="Extra shaken copies, e.g. --shake 0.5 1.0")
@@ -99,7 +99,7 @@ def main() -> None:
 
     clips = [args.eval_root / c for c in args.clips] if args.clips else sorted(
         p for p in args.eval_root.iterdir() if (p / "meta.json").is_file() and (p / "gt.jsonl").is_file())
-    root = PROJECT_ROOT / "data" / "yolo_benchmark" / args.name
+    root = YOLO_BENCHMARK_DIR / args.name
     for clip in clips:
         weather = json.loads((clip / "meta.json").read_text(encoding="utf-8")).get("weather", "unknown")
         base = clip.name if weather in clip.name else f"{clip.name}_{weather}"
