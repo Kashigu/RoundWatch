@@ -4,7 +4,7 @@ echo ============================================================
 echo   Starting Live CARLA + SUMO Roundabout Simulation...
 echo ============================================================
 cd /d "%~dp0"
-call scripts\load_env.bat
+call tools\load_env.bat
 if not defined PYTHON_EXE set "PYTHON_EXE=python"
 
 if not defined CARLA_ROOT (
@@ -30,5 +30,5 @@ if not exist "%SUMO_HOME%\tools" (
 set "PATH=%SUMO_HOME%\bin;%PATH%"
 set "PYTHONPATH=%SUMO_HOME%\tools;%CARLA_ROOT%\Co-Simulation\Sumo;%~dp0"
 REM Optional: run_live_co_simulation.bat --map roundabout_2lane   (default: town03)
-"%PYTHON_EXE%" scripts\watch_live_simulation.py %*
+"%PYTHON_EXE%" -m roundwatch.live %*
 pause

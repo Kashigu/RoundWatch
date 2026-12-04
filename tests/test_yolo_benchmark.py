@@ -3,7 +3,7 @@ import json
 import cv2
 import numpy as np
 
-from scripts.export_yolo_benchmark import (
+from roundwatch.bench.yolo.export import (
     class_id_for_vehicle,
     export_dataset,
     refine_bbox,

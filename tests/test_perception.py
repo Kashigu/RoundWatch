@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from types import SimpleNamespace
 
-import src.perception.detector as detector_module
-from src.perception.detector import VehicleDetector
-from src.perception.homography import RoadwayHomography
-from src.perception.tracker import BoTSORTTracker, DynamicMultiCameraTracker, pixel_to_road_ray
+import roundwatch.perception.detector as detector_module
+from roundwatch.perception.detector import VehicleDetector
+from roundwatch.perception.homography import RoadwayHomography
+from roundwatch.perception.tracker import BoTSORTTracker, DynamicMultiCameraTracker, pixel_to_road_ray
 
 
 def test_vehicle_detector_falls_back_to_cpu_without_cuda(monkeypatch):

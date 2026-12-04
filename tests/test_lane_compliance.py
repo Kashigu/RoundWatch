@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from benchmarks.lane_compliance.labels import (
+from roundwatch.bench.lane_compliance.labels import (
     COMPLIANT_EXIT1,
     COMPLIANT_EXIT2PLUS,
     INF_DIRECT_CUTOFF,
@@ -11,14 +11,14 @@ from benchmarks.lane_compliance.labels import (
     junction_of,
     realized_label,
 )
-from benchmarks.lane_compliance.scenario import (
+from roundwatch.bench.lane_compliance.scenario import (
     LABELS,
     ScenarioVehicle,
     generate_scenario,
     load_scenario,
     save_scenario,
 )
-from benchmarks.lane_compliance.sumo_maps import blueprint_id, vtype_id
+from roundwatch.bench.lane_compliance.sumo_maps import blueprint_id, vtype_id
 
 
 # --- scenarios ------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ def test_junction_id_parsing():
 
 def _sumo_available():
     try:
-        from benchmarks.lane_compliance.sumo_maps import _sumolib
+        from roundwatch.bench.lane_compliance.sumo_maps import _sumolib
 
         _sumolib()
         return True
@@ -130,14 +130,14 @@ sumo = pytest.mark.skipif(not _sumo_available(), reason="SUMO_HOME / sumolib not
 @sumo
 @pytest.mark.parametrize("map_name", ["roundabout_2lane", "town03"])
 def test_adapters_are_valid(map_name):
-    from benchmarks.lane_compliance.sumo_maps import get_adapter, validate_adapter
+    from roundwatch.bench.lane_compliance.sumo_maps import get_adapter, validate_adapter
 
     validate_adapter(get_adapter(map_name))
 
 
 @sumo
 def test_custom_map_routes_follow_the_ring():
-    from benchmarks.lane_compliance.sumo_maps import get_adapter, route_edges
+    from roundwatch.bench.lane_compliance.sumo_maps import get_adapter, route_edges
 
     adapter = get_adapter("roundabout_2lane")
     assert route_edges(adapter, 0, 1) == ["in_E", "ring_EN", "out_N"]
@@ -146,7 +146,7 @@ def test_custom_map_routes_follow_the_ring():
 
 @sumo
 def test_compile_writes_runnable_files(tmp_path):
-    from benchmarks.lane_compliance.sumo_maps import compile_scenario, get_adapter
+    from roundwatch.bench.lane_compliance.sumo_maps import compile_scenario, get_adapter
 
     scenario = generate_scenario("t", 11, duration_s=60)
     adapter = get_adapter("town03")
@@ -164,7 +164,7 @@ def test_compile_writes_runnable_files(tmp_path):
 
 import math  # noqa: E402
 
-from benchmarks.lane_compliance.evaluate import (  # noqa: E402
+from roundwatch.bench.lane_compliance.evaluate import (  # noqa: E402
     MISSED,
     associate,
     inferred_exits,

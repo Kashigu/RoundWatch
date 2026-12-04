@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from src.compliance.classifier import ComplianceMLP, TrajectoryClassifier
-from src.compliance.feature_extractor import TrajectoryFeatureExtractor
-from src.compliance.geometry import RoundaboutGeometry
+from roundwatch.compliance.classifier import ComplianceMLP, TrajectoryClassifier
+from roundwatch.compliance.feature_extractor import TrajectoryFeatureExtractor
+from roundwatch.compliance.geometry import RoundaboutGeometry
 
 
 def test_roundabout_geometry_zone_classification():

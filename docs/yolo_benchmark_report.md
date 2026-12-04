@@ -50,7 +50,7 @@ camera. Those boxes have three problems:
 3. They include **vehicles that cannot be seen**, chiefly at the spawn point behind the
    central monument.
 
-The exporter (`scripts/export_yolo_benchmark.py`) now fixes these by default. It builds
+The exporter (`roundwatch/bench/yolo/export.py`) now fixes these by default. It builds
 an empty-scene background as the median of the clip's frames, since the camera is
 static. It then fits each box to the vehicle pixels visible around it and drops a label
 when no vehicle pixels are visible.
@@ -78,7 +78,7 @@ correcting the shifted and oversized boxes.
 ## 2. Effect of image size
 
 Corrected and raw labels at 1 fps (60 frames). The pipeline's detector
-(`src/perception/detector.py`) runs at full frame width, i.e. 1920 px.
+(`roundwatch/perception/detector.py`) runs at full frame width, i.e. 1920 px.
 
 | Model | Labels | imgsz | Precision | Recall | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|---|
@@ -199,7 +199,7 @@ on this hardware.
   be dropped. That does not happen in this recording. Shadows and adjacent vehicles can
   occasionally widen a box. The proper fix is to generate boxes in the recorder from
   CARLA's instance-segmentation camera and to correct the frame/pose timing offset in
-  `src/simulation/co_simulation_recorder.py`.
+  `roundwatch/simulation/co_simulation_recorder.py`.
 - **Few trucks.** There are 11–229 truck labels from a handful of physical trucks, so
   truck metrics are noisy.
 - **No fine-tuning.** Both models use stock COCO weights. Fine-tuning on simulator
@@ -211,10 +211,10 @@ on this hardware.
 
 ```powershell
 # Export a corrected dataset at N frames per second
-python scripts/export_yolo_benchmark.py --fps 5 --output-dir work/yolo_benchmark/fps/val_5fps
+python -m roundwatch.bench.yolo.export --fps 5 --output-dir work/yolo_benchmark/fps/val_5fps
 
 # Raw simulator boxes instead (for comparison)
-python scripts/export_yolo_benchmark.py --fps 1 --no-refine --output-dir work/yolo_benchmark/val
+python -m roundwatch.bench.yolo.export --fps 1 --no-refine --output-dir work/yolo_benchmark/val
 
 # Validate (GPU, full resolution)
 yolo val model=models/yolov8s.pt data=work/yolo_benchmark/fps/val_5fps/dataset.yaml imgsz=1920 device=0

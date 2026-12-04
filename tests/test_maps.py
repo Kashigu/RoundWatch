@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from src.compliance.geometry import RoundaboutGeometry
-from src.perception.tracker import pixel_to_road_ray
-from src.simulation.maps import MAPS, get_map, homography_from_pose
+from roundwatch.compliance.geometry import RoundaboutGeometry
+from roundwatch.perception.tracker import pixel_to_road_ray
+from roundwatch.simulation.maps import MAPS, get_map, homography_from_pose
 
 
 def test_unknown_map_raises():
@@ -61,7 +61,7 @@ def test_scenery_markings_follow_lane_borders():
     import math
 
     sumolib = pytest.importorskip("sumolib")
-    from src.simulation.scenery import DASH, _offset_polyline, _sample, marking_polylines
+    from roundwatch.simulation.scenery import DASH, _offset_polyline, _sample, marking_polylines
 
     net = sumolib.net.readNet(get_map("roundabout_2lane").sumo_cfg.replace(".sumocfg", ".net.xml"))
     lines = marking_polylines(net, (14.0, 18.0, 22.0))

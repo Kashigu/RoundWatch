@@ -48,5 +48,5 @@ work/
 .coverage
 htmlcov/
 
-# Generated alternative SUMO demands (scripts/record_tracking_dataset.py --route-seed)
-data/sumo/roundabout_2lane/_gen_*
+# Generated alternative SUMO demands (roundwatch.simulation.record_dataset --route-seed)
+assets/sumo/roundabout_2lane/_gen_*

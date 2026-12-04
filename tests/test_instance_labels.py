@@ -2,8 +2,8 @@ import threading
 
 import numpy as np
 
-from src.simulation.camera_rig import CameraRig
-from src.simulation.instance_labels import (
+from roundwatch.simulation.camera_rig import CameraRig
+from roundwatch.simulation.instance_labels import (
     decode_instance_image,
     match_vehicle_instances,
     vehicle_instance_map,

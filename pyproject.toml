@@ -1,0 +1,18 @@
+# Makes `roundwatch` an installable package so it imports from anywhere (tools/, tests/, any cwd).
+# One-time setup in the Python 3.10 environment:  python -m pip install -e . --no-deps
+# Dependencies stay in requirements.txt: torch must be the CUDA build, so pip must not resolve it.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roundwatch"
+version = "0.1.0"
+description = "Roadside roundabout monitor: YOLO + BoT-SORT tracking and lane-use compliance in CARLA/SUMO"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["roundwatch*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

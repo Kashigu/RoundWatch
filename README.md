@@ -30,7 +30,7 @@ repository and do not need per-machine configuration. Model weights go in
 `models/` (`yolo11s.pt` etc.; Ultralytics downloads missing official weights
 there). Everything the code generates (recordings, datasets, pipeline output,
 Ultralytics runs) goes under the git-ignored `work/` folder; the locations are
-defined once in `scripts/runtime_paths.py`.
+defined once in `roundwatch/paths.py`.
 
 ## 2. Toolchain
 
@@ -41,7 +41,24 @@ defined once in `scripts/runtime_paths.py`.
 | **CARLA Python API** | Matching CARLA version | Installed in the selected Python environment (`import carla`) |
 | **Eclipse SUMO** | 1.28.0+ | `SUMO_HOME` in `.env` |
 | **SUMO Python API** | Matching SUMO version | Installed in the selected Python environment |
-| **Town03 SUMO Map** | `Town03.net.xml` | `data\sumo\Town03.net.xml` |
+| **Town03 SUMO Map** | `Town03.net.xml` | `assets\sumo\Town03.net.xml` |
+
+Install the `roundwatch` package once into that environment (editable, so code changes apply
+immediately). `--no-deps` keeps pip from replacing the CUDA build of torch; the dependencies
+are listed in `requirements.txt`.
+```powershell
+python -m pip install -e . --no-deps
+```
+Entry points then run as modules from the repository root, e.g. `python -m roundwatch.pipeline`.
+
+| Folder | Contents |
+| :--- | :--- |
+| `roundwatch/` | The package: `simulation/`, `perception/`, `compliance/`, `visualization/`, `bench/` (benchmarks), entry points `pipeline.py` and `live.py` |
+| `assets/` | Tracked inputs: `configs/`, `sumo/` (maps), `scenarios/` (benchmark traffic) |
+| `tools/` | Standalone utilities: map builder, homography calibration, CARLA checks, `.bat` helpers |
+| `tests/` | pytest suite (no CARLA or SUMO needed) |
+| `models/` | Model weights (git-ignored) |
+| `work/` | Everything generated (git-ignored) |
 
 ---
 
@@ -50,14 +67,14 @@ defined once in `scripts/runtime_paths.py`.
 ### Step 1: Launch CARLA Simulator
 Run the launcher script:
 ```powershell
-.\scripts\start_carla.bat
+.\tools\start_carla.bat
 ```
 The launcher reads `CARLA_ROOT` from `.env`.
 
 ### Step 2: Test CARLA Connection
 In PowerShell:
 ```powershell
-python scripts/test_carla_connection.py
+python tools/check_carla_connection.py
 ```
 
 ### Step 3: Run Unit Tests
@@ -67,7 +84,7 @@ python -m pytest -v
 
 ## 4. YOLO Detection Accuracy Benchmark
 
-With CARLA running (`.\scripts\start_carla.bat`), capture 60 seconds of
+With CARLA running (`.\tools\start_carla.bat`), capture 60 seconds of
 CARLA/SUMO traffic and export south-camera datasets with simulator-generated
 YOLO labels:
 
@@ -100,7 +117,7 @@ video by a tick, and include hidden vehicles. For those, the exporter
 automatically fits each box to the visible vehicle pixels (background
 subtraction against the median frame of the static camera) and drops labels
 with no visible pixels. `--refine` / `--no-refine` on
-`scripts/export_yolo_benchmark.py` force either behaviour.
+`roundwatch/bench/yolo/export.py` force either behaviour.
 
 ### Running the benchmark
 
@@ -109,8 +126,8 @@ the benchmark compares `yolov8n`, `yolov8s`, `yolo11n` and `yolo11s` at
 1920 px; missing weights are downloaded to the project root.
 
 ```powershell
-python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02
-python scripts/run_yolo_benchmark.py work/yolo_benchmark/clear_noon_02/val_20fps --models yolov8s yolo11s --imgsz 640 1280 1920
+python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02
+python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02/val_20fps --models yolov8s yolo11s --imgsz 640 1280 1920
 ```
 
 Results (per-run plots, `summary.json`, and `summary.md` with a per-run table

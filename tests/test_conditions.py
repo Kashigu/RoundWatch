@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.simulation.conditions import PoleSway, WEATHER_PRESETS
+from roundwatch.simulation.conditions import PoleSway, WEATHER_PRESETS
 
 
 def test_zero_amplitude_is_static():
@@ -35,7 +35,7 @@ def test_custom_presets_have_rain_and_wind_fields():
 
 
 def test_shake_moves_image_and_labels_together():
-    from src.simulation.conditions import shake_frame
+    from roundwatch.simulation.conditions import shake_frame
 
     img = np.zeros((360, 640, 3), np.uint8)
     img[150:190, 300:360] = 255  # a white "vehicle"

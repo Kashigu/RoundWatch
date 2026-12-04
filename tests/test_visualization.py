@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from src.compliance.geometry import RoundaboutGeometry
-from src.evaluation.benchmark import TrackingBenchmark
-from src.perception.homography import RoadwayHomography
-from src.visualization.ar_overlay import AROverlayEngine
+from roundwatch.compliance.geometry import RoundaboutGeometry
+from roundwatch.bench.pipeline_report import TrackingBenchmark
+from roundwatch.perception.homography import RoadwayHomography
+from roundwatch.visualization.ar_overlay import AROverlayEngine
 
 
 def test_ar_overlay_corridor_generation():
