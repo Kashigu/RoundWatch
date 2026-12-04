@@ -3,14 +3,14 @@
 Runs every combination of dataset x model x image size and writes
 ``summary.json`` (all metrics, per class) and ``summary.md`` (tables) to
 ``work/runs/benchmark/<name>/``. By default it compares YOLOv8 and YOLO11
-(nano and small) at 1920 px; missing weights are downloaded to the project root.
+(nano and small) at 1920 px; missing official weights are downloaded to models/.
 
 Examples:
     # every val_*fps dataset of one recording, default models and image size
     python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02
 
     # specific datasets, chosen models and several image sizes
-    python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02/val_20fps \\
+    python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02/val_5fps \\
         --models yolov8s yolo11s --imgsz 640 1280 1920
 """
 

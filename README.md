@@ -36,7 +36,7 @@ defined once in `roundwatch/paths.py`.
 
 | Component | Installed Version | Location |
 | :--- | :--- | :--- |
-| **Python** | Python 3.10+ | Select with `PYTHON_EXE` or the active environment |
+| **Python** | Python 3.10 (CARLA's Python API is built for 3.10) | Select with `PYTHON_EXE` or the active environment |
 | **CARLA Simulator** | 0.9.15 | `CARLA_ROOT` in `.env` |
 | **CARLA Python API** | Matching CARLA version | Installed in the selected Python environment (`import carla`) |
 | **Eclipse SUMO** | 1.28.0+ | `SUMO_HOME` in `.env` |
@@ -93,7 +93,9 @@ YOLO labels:
 ```
 
 Options: `--duration` (seconds, default 60), `--fps` (one or more sampling
-rates, default 1), `--camera north`, `--save-masks` (keep segmentation PNGs).
+rates, default 1), `--camera north`, `--save-masks` (keep segmentation PNGs),
+`--weather` (CARLA preset such as `HardRainNoon`, or `Storm` / `Fog`), `--shake`
+(camera sway in degrees).
 `--name` defaults to the current date and time; an existing non-empty name is
 refused, so earlier recordings are never overwritten.
 
@@ -117,17 +119,17 @@ video by a tick, and include hidden vehicles. For those, the exporter
 automatically fits each box to the visible vehicle pixels (background
 subtraction against the median frame of the static camera) and drops labels
 with no visible pixels. `--refine` / `--no-refine` on
-`roundwatch/bench/yolo/export.py` force either behaviour.
+`python -m roundwatch.bench.yolo.export` force either behaviour.
 
 ### Running the benchmark
 
 Validate every exported dataset of a recording (GPU if available). By default
 the benchmark compares `yolov8n`, `yolov8s`, `yolo11n` and `yolo11s` at
-1920 px; missing weights are downloaded to the project root.
+1920 px; missing official weights are downloaded to `models/`.
 
 ```powershell
 python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02
-python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02/val_20fps --models yolov8s yolo11s --imgsz 640 1280 1920
+python -m roundwatch.bench.yolo.validate work/yolo_benchmark/clear_noon_02/val_5fps --models yolov8s yolo11s --imgsz 640 1280 1920
 ```
 
 Results (per-run plots, `summary.json`, and `summary.md` with a per-run table
