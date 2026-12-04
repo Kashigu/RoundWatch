@@ -1,5 +1,7 @@
 """Unit Tests for Perception & Multi-Object Tracking Pipeline."""
 
+import math
+
 import numpy as np
 import pytest
 from types import SimpleNamespace
@@ -137,6 +139,25 @@ def test_multi_camera_fusion_same_vehicle_both_cameras():
     assert len(active) == 1
     assert active[0]["active_s"] is not None and active[0]["active_n"] is not None
     assert active[0]["local_ids"] == {"south": [3], "north": [11]}
+
+
+def test_leaving_car_does_not_pass_its_id_to_an_entering_car():
+    """A car driving out along an exit road can only be continued on its own line of travel.
+
+    Recorded failure: a car left on the north exit lane (x = -3.2) and a car appearing 6 frames
+    later on the entry lane of the same leg (x = 3.2, 6.4 m away) inherited its ID.
+    """
+    tracker = DynamicMultiCameraTracker(*CAM_S, *CAM_N, roi_center=(0.0, 0.0))
+    leaving = {"road": (-3.2, 59.0),
+               "trajectory_road": [(-3.2, 50.0 + 0.9 * i, 0.05 * i) for i in range(11)]}
+    assert not tracker._continues_leg_motion(leaving, (3.2, 61.4))   # entry lane of the same leg
+    assert not tracker._continues_leg_motion(leaving, (-3.2, 52.0))  # behind it
+    assert tracker._continues_leg_motion(leaving, (-3.0, 62.0))      # further along its lane
+    # Circulating on the ring: not constrained (re-linking around the island needs the wide gates).
+    circulating = {"road": (20.0, 0.0),
+                   "trajectory_road": [(20.0 * math.cos(-0.03 * i), 20.0 * math.sin(-0.03 * i), 0.0)
+                                       for i in range(11)]}
+    assert tracker._continues_leg_motion(circulating, (14.0, -14.0))
 
 
 def test_multi_camera_handover_keeps_global_id():

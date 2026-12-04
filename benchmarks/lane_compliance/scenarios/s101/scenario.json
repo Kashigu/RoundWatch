@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "name": "s101",
+  "seed": 101,
+  "created": "2026-12-04",
+  "vehicles": 63,
+  "last_departure_s": 175.26,
+  "label_counts": {
+    "COMPLIANT_EXIT1": 21,
+    "COMPLIANT_EXIT2PLUS": 21,
+    "INF_OUTER_MISUSE": 21
+  },
+  "settings": {
+    "duration_s": 180.0,
+    "mean_headway_s": 3.5,
+    "n_legs": 4,
+    "max_exit": 3,
+    "label_weights": {
+      "COMPLIANT_EXIT1": 1.0,
+      "COMPLIANT_EXIT2PLUS": 1.0,
+      "INF_OUTER_MISUSE": 1.0
+    },
+    "models": {
+      "vehicle.audi.tt": 3,
+      "vehicle.mercedes.coupe": 3,
+      "vehicle.seat.leon": 3,
+      "vehicle.citroen.c3": 3,
+      "vehicle.mini.cooper_s": 3,
+      "vehicle.carlamotors.carlacola": 1,
+      "vehicle.yamaha.yzf": 1
+    }
+  }
+}

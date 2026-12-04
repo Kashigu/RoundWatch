@@ -11,6 +11,7 @@ Output (default data/eval/<map>/):
     meta.json                            map, camera poses, resolution, fps
 
 FRAME FORMAT: {"frame": i, "t": s, "vehicles": [{"sumo_id", "carla_id", "type", "x", "y", "z", "yaw",
+               "sumo_edge", "sumo_lane",
                "south": {"vis_box": [x1,y1,x2,y2], "vis_px": n, "full_box": [...]} | null, "north": ...}]}
 
 Usage (CARLA server running):
@@ -48,6 +49,7 @@ from sumo_integration.bridge_helper import BridgeHelper  # noqa: E402
 from sumo_integration.carla_simulation import CarlaSimulation  # noqa: E402
 from sumo_integration.constants import INVALID_ACTOR_ID  # noqa: E402
 from sumo_integration.sumo_simulation import SumoSimulation  # noqa: E402
+import traci  # noqa: E402  (SUMO tools are on sys.path; the bridge drives this same connection)
 
 from src.simulation.conditions import make_weather, needs_headlights, weather_to_dict  # noqa: E402
 from src.simulation.maps import dress_world, get_map, load_carla_world  # noqa: E402
@@ -165,6 +167,9 @@ def main() -> int:
     ap.add_argument("--skip-seconds", type=float, default=3.0, help="warm-up before recording starts")
     ap.add_argument("--route-seed", type=int, default=None,
                     help="regenerate the SUMO demand with this seed (different traffic, e.g. for training data)")
+    ap.add_argument("--sumo-cfg", default=None,
+                    help="run this SUMO config instead of the map's default, e.g. a scenario compiled by "
+                         "benchmarks/lane_compliance (cannot be combined with --route-seed)")
     ap.add_argument("--weather", default="ClearNoon",
                     help="CARLA preset (CloudyNoon, HardRainNoon, ClearNight, HardRainNight...) or custom "
                          "Storm / HeavyRain / Dusk / Fog from src/simulation/conditions.py")
@@ -176,6 +181,8 @@ def main() -> int:
     ap.add_argument("--sumo-warmup", type=float, default=0.0,
                     help="seconds of SUMO-only traffic fast-forward before CARLA starts rendering")
     args = ap.parse_args()
+    if args.sumo_cfg and args.route_seed is not None:
+        ap.error("--sumo-cfg and --route-seed are mutually exclusive")
 
     spec = get_map(args.map)
     W, H = (int(v) for v in args.res.lower().split("x"))
@@ -204,7 +211,7 @@ def main() -> int:
           f"map lights {'on' if street_on else 'off'} ({len(map_lights)} available)")
     dress_world(client, world, spec)
 
-    sumo_cfg = spec.sumo_cfg
+    sumo_cfg = args.sumo_cfg or spec.sumo_cfg
     if args.route_seed is not None:
         import build_roundabout_2lane as builder
 
@@ -236,6 +243,7 @@ def main() -> int:
     for _ in range(int(args.sumo_warmup / dt)):
         sumo_sim.tick()
     t0 = time.time()
+    lanes_prev: dict = {}
     try:
         for step in range(steps):
             sumo_sim.tick()
@@ -245,7 +253,10 @@ def main() -> int:
             for s_id in sumo_sim.spawned_actors - set(sumo2carla):
                 sumo_sim.subscribe(s_id)
                 s_actor = sumo_sim.get_actor(s_id)
-                bp = BridgeHelper.get_carla_blueprint(s_actor, False)
+                # vTypes like "vehicle.audi.tt__outer_misuse" (benchmarks/lane_compliance) carry a
+                # behaviour suffix; the CARLA blueprint is the part before "__".
+                s_actor_bp = s_actor._replace(type_id=s_actor.type_id.split("__", 1)[0])
+                bp = BridgeHelper.get_carla_blueprint(s_actor_bp, False)
                 c_id = INVALID_ACTOR_ID
                 if bp is not None:
                     c_id = carla_sim.spawn_actor(bp, BridgeHelper.get_carla_transform(s_actor.transform, s_actor.extent))
@@ -264,6 +275,16 @@ def main() -> int:
                 s_actor = sumo_sim.get_actor(s_id)
                 carla_sim.synchronize_vehicle(c_id, BridgeHelper.get_carla_transform(s_actor.transform, s_actor.extent), None)
 
+            # SUMO lane of every vehicle at this SUMO step. CARLA renders it on the *next* tick
+            # (poses set now apply then), so the frame below pairs with the previous step's lanes.
+            lanes_now = {}
+            for s_id in sumo2carla:
+                try:
+                    lanes_now[s_id] = (traci.vehicle.getRoadID(s_id), traci.vehicle.getLaneIndex(s_id))
+                except traci.exceptions.TraCIException:
+                    pass
+            lanes_rendered, lanes_prev = lanes_prev, lanes_now
+
             images = {name: cam.read(frame) for name, cam in cams.items()}
             if step * dt < args.skip_seconds:
                 continue
@@ -280,6 +301,9 @@ def main() -> int:
                 rec_v = {"sumo_id": s_id, "carla_id": c_id, "type": actor.type_id,
                          "x": round(tf.location.x, 3), "y": round(tf.location.y, 3), "z": round(tf.location.z, 3),
                          "yaw": round(tf.rotation.yaw, 2)}
+                # Ground-truth lane (SUMO edge + lane index, 0 = rightmost) for lane-use labels.
+                edge_lane = lanes_rendered.get(s_id)
+                rec_v["sumo_edge"], rec_v["sumo_lane"] = edge_lane if edge_lane else (None, None)
                 for name in cams:
                     fb = full[name].get(c_id)
                     vb = visible[name].get(c_id)

@@ -168,6 +168,14 @@ class DynamicMultiCameraTracker:
     LONG_LOST_GATE_M = 14.0     # re-link to a vehicle lost longer (central-island occlusion)
     MERGE_DIST_M = 2.5          # two global vehicles this close ...
     MERGE_FRAMES = 4            # ... for this many consecutive frames are one vehicle (duplicate)
+    # A vehicle driving towards or away from the roundabout (on an approach or exit road) can only
+    # be continued on its own line of travel: entry and exit lanes of a leg are ~6.5 m apart, inside
+    # the gates above, so without this check a car entering inherits the ID of a car that just left.
+    LEG_LATERAL_M = 3.0         # max sideways offset from the vehicle's line of travel
+    LEG_BACKWARD_M = 3.0        # max distance behind the vehicle (cars do not reverse)
+    LEG_RADIAL_COS = 0.7        # heading this aligned with the centre direction = on a leg
+    HEADING_FRAMES = 10         # trajectory points used to estimate the heading (~0.5 s at 20 FPS)
+    HEADING_MIN_M = 2.0         # minimum displacement over those points for a usable heading
 
     def __init__(
         self,
@@ -271,7 +279,7 @@ class DynamicMultiCameraTracker:
                     ref = (veh["road"][0] + veh["vel"][0] * dt * gap, veh["road"][1] + veh["vel"][1] * dt * gap)
                     gate = self.RECENT_LOST_GATE_M if gap <= 5 else self.LONG_LOST_GATE_M
                 d = math.hypot(obs["road"][0] - ref[0], obs["road"][1] - ref[1])
-                if d < gate:
+                if d < gate and self._continues_leg_motion(veh, obs["road"]):
                     pairs.append((d, oi, key))
 
         used_obs, used_keys = set(), set()
@@ -308,6 +316,34 @@ class DynamicMultiCameraTracker:
             }
             self._local_to_key[(cam, obs["local_id"])] = key
             obs_by_key.setdefault(key, {})[cam] = obs
+
+    def _heading(self, veh: Dict[str, Any]) -> Optional[Tuple[float, float]]:
+        """Unit direction of travel over the last HEADING_FRAMES points, or None if too short/slow."""
+        traj = veh["trajectory_road"]
+        if len(traj) < 2:
+            return None
+        a, b = traj[max(0, len(traj) - self.HEADING_FRAMES)], traj[-1]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        dist = math.hypot(dx, dy)
+        return (dx / dist, dy / dist) if dist >= self.HEADING_MIN_M else None
+
+    def _continues_leg_motion(self, veh: Dict[str, Any], point: Tuple[float, float]) -> bool:
+        """False if ``veh`` is driving along a leg and ``point`` is off its line of travel or behind it.
+
+        Vehicles circulating on the ring (heading mostly tangential) are not constrained: their path
+        curves, and re-linking after the central-island occlusion depends on the wide gates.
+        """
+        heading = self._heading(veh)
+        if heading is None:
+            return True
+        rx, ry = veh["road"][0] - self.roi_center[0], veh["road"][1] - self.roi_center[1]
+        r = math.hypot(rx, ry)
+        if r < 1e-6 or abs(heading[0] * rx + heading[1] * ry) / r < self.LEG_RADIAL_COS:
+            return True
+        dx, dy = point[0] - veh["road"][0], point[1] - veh["road"][1]
+        along = dx * heading[0] + dy * heading[1]
+        lateral = abs(dy * heading[0] - dx * heading[1])
+        return lateral <= self.LEG_LATERAL_M and along >= -self.LEG_BACKWARD_M
 
     def _road_point(self, bx: Sequence[float], cam_pos, cam_rot, w: int, h: int) -> Optional[Tuple[float, float]]:
         """Road-plane position of a detected vehicle from its image box.
