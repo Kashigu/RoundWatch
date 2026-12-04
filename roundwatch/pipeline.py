@@ -1,37 +1,39 @@
-"""Master End-to-End Pipeline Runner for RoundWatch.
+"""Offline end-to-end RoundWatch pipeline on a recorded dual-camera video.
 
-Integrates:
-1. Video Ingestion (CARLA Town03 Dual or Single Stream)
-2. High-Resolution YOLOv8 Vehicle Detection (CUDA)
-3. Unified Persistent Multi-Camera Vehicle Tracking (IDs 1..10 across both cameras)
-4. Portuguese Highway Code Art. 14.º-A Classification (Dormant until AI training)
-5. Clean AR Overlays with Persistent Vehicle IDs ("car #1", "truck #3", etc.)
-6. Infraction Snapshot Evidence Archival
-7. Benchmark Performance Summary
+Reads a recording with the south and north panes side by side, runs YOLO + BoT-SORT per camera
+and the cross-camera fusion, draws the vehicle IDs, and writes to the output folder:
+``roundwatch_ar_annotated.mp4``, ``tracks.json``, ``compliance_results.json`` (classification is
+dormant: every track is written as COMPLIANT) and ``benchmark_report.json``.
+
+Usage:
+    python -m roundwatch.pipeline                                  # default Town03 recording
+    python -m roundwatch.pipeline --video work/recordings/x.mp4 --map roundabout_2lane
+    python -m roundwatch.pipeline --max-frames 200 --output-dir work/output/quick
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
-import os
 from pathlib import Path
-import sys
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import cv2
 import numpy as np
 
 
-from roundwatch.paths import MOCK_DIR, MODELS_DIR, OUTPUT_DIR, RECORDINGS_DIR
+from roundwatch.paths import MODELS_DIR, OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, model_path, project_file
 from roundwatch.compliance.classifier import TrajectoryClassifier
 from roundwatch.compliance.geometry import RoundaboutGeometry
 from roundwatch.bench.pipeline_report import run_benchmark_report
 from roundwatch.perception.detector import VehicleDetector
-from roundwatch.perception.homography import RoadwayHomography
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
-from roundwatch.visualization.ar_overlay import AROverlayEngine
+from roundwatch.simulation.maps import MAPS, get_map
+
+DEFAULT_VIDEO = RECORDINGS_DIR / "carla_sumo_roundabout.mp4"
+DUAL_MIN_WIDTH = 1920  # frames wider than this hold two panes (south | north)
 
 
 def world_to_camera_view(pt_world, cam_pos, cam_rot, fov=90.0, w=1280, h=720):
@@ -65,133 +67,138 @@ def world_to_camera_view(pt_world, cam_pos, cam_rot, fov=90.0, w=1280, h=720):
 
 
 def run_full_pipeline(
-    video_path: str = str(RECORDINGS_DIR / "carla_sumo_roundabout.mp4"),
-    homography_path: str = "assets/configs/homography_town03.json",
-    model_path: str = str(MODELS_DIR / "compliance_mlp.pt"),
-    output_dir: str = str(OUTPUT_DIR),
+    video_path: str | Path = DEFAULT_VIDEO,
+    map_name: str = "town03",
+    output_dir: str | Path = OUTPUT_DIR,
+    yolo_model: str = "yolo11s.pt",
+    classifier_model: str | Path = MODELS_DIR / "compliance_mlp.pt",
+    device: str = "cuda:0",
+    confidence: float = 0.25,
+    imgsz: Optional[int] = None,
+    max_frames: Optional[int] = None,
 ) -> Dict[str, Any]:
-    print("=" * 65)
-    print("ROUNDWATCH: END-TO-END AUTOMATED PIPELINE EXECUTION")
-    print("=" * 65)
+    """Run detection, tracking and fusion on a dual video and write the outputs to ``output_dir``.
 
-    video_file = Path(video_path)
-    if not video_file.exists():
-        video_file = MOCK_DIR / "synthetic_roundabout_feed.mp4"
-    print(f"[Pipeline] Source Video: {video_file}")
+    ``map_name`` selects the camera poses, tracking region and roundabout geometry
+    (``roundwatch/simulation/maps.py``); it must match the map the video was recorded on.
+    """
+    video_file = project_file(video_path)
+    if not video_file.is_file():
+        raise FileNotFoundError(f"Video not found: {video_file}")
+    spec = get_map(map_name)
 
-    out_path = Path(output_dir)
-    out_path.mkdir(parents=True, exist_ok=True)
-
-    # 1. Initialize Homography & Geometry
-    geom = RoundaboutGeometry()
-    homography_south = RoadwayHomography()
-    homography_north = RoadwayHomography()
-
-    if Path(homography_path).exists():
-        with open(homography_path, "r") as f:
-            cfg = json.load(f)
-        if "cameras_720" in cfg:
-            s_cfg = cfg["cameras_720"]["cam_south"]
-            n_cfg = cfg["cameras_720"]["cam_north"]
-            homography_south.H = np.array(s_cfg["H_matrix"], dtype=np.float64)
-            homography_south.H_inv = np.array(s_cfg["H_inv_matrix"], dtype=np.float64)
-            homography_north.H = np.array(n_cfg["H_matrix"], dtype=np.float64)
-            homography_north.H_inv = np.array(n_cfg["H_inv_matrix"], dtype=np.float64)
-
-    # 2. Camera Extrinsics (Splitter Island High-Mast Poles)
-    cam_pos_s = [0.71, -26.2, 11.5]
-    cam_rot_s = [-28.0, 88.0, 0.0]
-    cam_pos_n = [-2.31, 27.2, 11.5]
-    cam_rot_n = [-28.0, -80.0, 0.0]
-
-    # 3. Cross-camera ID fusion on top of per-camera BoT-SORT tracks (no GT, IDs assigned on the fly)
-    tracker = DynamicMultiCameraTracker(
-        cam_pos_s=cam_pos_s,
-        cam_rot_s=cam_rot_s,
-        cam_pos_n=cam_pos_n,
-        cam_rot_n=cam_rot_n,
-        max_age_frames=45,
-        min_hits=3,
-    )
-
-    # 4. YOLO11s + BoT-SORT per camera (model chosen by docs/benchmark_results/clear_noon_02) (one instance each: BoT-SORT state is per stream)
-    print("[Pipeline] Initializing YOLO11s + BoT-SORT (South & North) on CUDA...")
-    detector_s = VehicleDetector(model_name="yolo11s.pt", confidence_thresh=0.25, device="cuda:0")
-    detector_n = VehicleDetector(model_name="yolo11s.pt", confidence_thresh=0.25, device="cuda:0")
-
-    print("[Pipeline] Loading AI Compliance Classifier...")
-    classifier = TrajectoryClassifier(model_path=model_path, geometry=geom)
-
-    # 5. Video Processing Setup
+    # Check the video before loading any model, so a wrong file fails fast.
     cap = cv2.VideoCapture(str(video_file))
+    if not cap.isOpened():
+        raise ValueError(f"Cannot open video: {video_file}")
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if width <= DUAL_MIN_WIDTH:
+        cap.release()
+        raise ValueError(
+            f"{video_file.name} is {width}x{height}; the pipeline needs a dual video "
+            f"(south | north side by side, wider than {DUAL_MIN_WIDTH} px)."
+        )
     pane_w = width // 2
-    is_dual = (width > 1920)
+    if max_frames is not None:
+        total_frames = min(total_frames, max_frames)
+
+    print("=" * 65)
+    print("ROUNDWATCH: END-TO-END PIPELINE")
+    print("=" * 65)
+    print(f"[Pipeline] Video: {video_file} ({width}x{height}, {fps:.1f} FPS)")
+    print(f"[Pipeline] Map:   {spec.name}")
+
+    out_path = project_file(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    geom = RoundaboutGeometry(**spec.geometry)
+
+    # Cross-camera ID fusion on top of per-camera BoT-SORT tracks (no GT, IDs assigned on the fly)
+    tracker = DynamicMultiCameraTracker(
+        cam_pos_s=list(spec.cam_south.position),
+        cam_rot_s=list(spec.cam_south.rotation),
+        cam_pos_n=list(spec.cam_north.position),
+        cam_rot_n=list(spec.cam_north.rotation),
+        max_age_frames=45,
+        min_hits=3,
+        roi_center=spec.tracking_roi[0],
+        roi_radius=spec.tracking_roi[1],
+    )
+
+    # YOLO + BoT-SORT per camera (one instance each: BoT-SORT state is per stream)
+    print(f"[Pipeline] Loading {yolo_model} + BoT-SORT (south & north) on {device}...")
+    detector_s = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
+    detector_n = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
+
+    # Loaded for when classification is enabled; currently every track is written as COMPLIANT.
+    print("[Pipeline] Loading compliance classifier...")
+    classifier = TrajectoryClassifier(model_path=str(model_path(classifier_model)), geometry=geom)
 
     output_video_path = out_path / "roundwatch_ar_annotated.mp4"
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(str(output_video_path), fourcc, fps, (width, height))
 
-    print(f"[Pipeline] Processing {total_frames} frames @ {fps:.1f} FPS with 100% Dynamic Multi-Camera Tracking...")
+    print(f"[Pipeline] Processing {total_frames} frames @ {fps:.1f} FPS...")
     t0 = time.time()
 
+    processed = 0
     for frame_idx in range(total_frames):
         ret, frame = cap.read()
         if not ret:
             break
+        processed += 1
 
         timestamp = frame_idx / fps
 
-        if is_dual:
-            frame_s = frame[:, :pane_w].copy()
-            frame_n = frame[:, pane_w:].copy()
+        frame_s = frame[:, :pane_w].copy()
+        frame_n = frame[:, pane_w:].copy()
 
-            tracks_s = detector_s.track(frame_s)
-            tracks_n = detector_n.track(frame_n)
+        tracks_s = detector_s.track(frame_s)
+        tracks_n = detector_n.track(frame_n)
 
-            active_tracks = tracker.update(
-                tracks_s=tracks_s,
-                tracks_n=tracks_n,
-                frame_idx=frame_idx,
-                dt=1.0 / fps,
-                pane_w=pane_w,
-                height=height,
-            )
+        active_tracks = tracker.update(
+            tracks_s=tracks_s,
+            tracks_n=tracks_n,
+            frame_idx=frame_idx,
+            dt=1.0 / fps,
+            pane_w=pane_w,
+            height=height,
+        )
 
-            # Render persistent dynamic vehicle IDs on South Pane
-            for trk in active_tracks:
-                if trk["active_s"] is not None:
-                    bx = trk["active_s"]
-                    cls_name = trk["class_name"]
-                    tid = trk["id"]
-                    cv2.rectangle(frame_s, (bx[0], bx[1]), (bx[2], bx[3]), (0, 230, 70), 2)
-                    tag = f"{cls_name} #{tid}"
-                    (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.50, 1)
-                    cv2.rectangle(frame_s, (bx[0], max(0, bx[1] - th - 8)), (bx[0] + tw + 8, max(th + 8, bx[1])), (0, 230, 70), -1)
-                    cv2.putText(frame_s, tag, (bx[0] + 4, max(th + 3, bx[1] - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (10, 10, 10), 1, cv2.LINE_AA)
+        # Render persistent dynamic vehicle IDs on South Pane
+        for trk in active_tracks:
+            if trk["active_s"] is not None:
+                bx = trk["active_s"]
+                cls_name = trk["class_name"]
+                tid = trk["id"]
+                cv2.rectangle(frame_s, (bx[0], bx[1]), (bx[2], bx[3]), (0, 230, 70), 2)
+                tag = f"{cls_name} #{tid}"
+                (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.50, 1)
+                cv2.rectangle(frame_s, (bx[0], max(0, bx[1] - th - 8)), (bx[0] + tw + 8, max(th + 8, bx[1])), (0, 230, 70), -1)
+                cv2.putText(frame_s, tag, (bx[0] + 4, max(th + 3, bx[1] - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (10, 10, 10), 1, cv2.LINE_AA)
 
-            # Render persistent dynamic vehicle IDs on North Pane
-            for trk in active_tracks:
-                if trk["active_n"] is not None:
-                    bx = trk["active_n"]
-                    cls_name = trk["class_name"]
-                    tid = trk["id"]
-                    cv2.rectangle(frame_n, (bx[0], bx[1]), (bx[2], bx[3]), (0, 230, 70), 2)
-                    tag = f"{cls_name} #{tid}"
-                    (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.50, 1)
-                    cv2.rectangle(frame_n, (bx[0], max(0, bx[1] - th - 8)), (bx[0] + tw + 8, max(th + 8, bx[1])), (0, 230, 70), -1)
-                    cv2.putText(frame_n, tag, (bx[0] + 4, max(th + 3, bx[1] - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (10, 10, 10), 1, cv2.LINE_AA)
+        # Render persistent dynamic vehicle IDs on North Pane
+        for trk in active_tracks:
+            if trk["active_n"] is not None:
+                bx = trk["active_n"]
+                cls_name = trk["class_name"]
+                tid = trk["id"]
+                cv2.rectangle(frame_n, (bx[0], bx[1]), (bx[2], bx[3]), (0, 230, 70), 2)
+                tag = f"{cls_name} #{tid}"
+                (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.50, 1)
+                cv2.rectangle(frame_n, (bx[0], max(0, bx[1] - th - 8)), (bx[0] + tw + 8, max(th + 8, bx[1])), (0, 230, 70), -1)
+                cv2.putText(frame_n, tag, (bx[0] + 4, max(th + 3, bx[1] - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (10, 10, 10), 1, cv2.LINE_AA)
 
-            ar_frame = np.hstack([frame_s, frame_n])
+        ar_frame = np.hstack([frame_s, frame_n])
 
-            # Header Status Banner
-            cv2.rectangle(ar_frame, (20, 20), (640, 80), (20, 20, 20), -1)
-            cv2.rectangle(ar_frame, (20, 20), (640, 80), (70, 70, 70), 1)
-            cv2.putText(ar_frame, f"RoundWatch Supervision | Frame: {frame_idx:04d} ({timestamp:.2f}s)", (35, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 255, 255), 2)
-            cv2.putText(ar_frame, f"Active: {len(active_tracks)} | Dynamic IDs Assigned On-The-Fly: {tracker.next_id - 1}", (35, 68), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (200, 200, 200), 1)
+        # Header Status Banner
+        cv2.rectangle(ar_frame, (20, 20), (640, 80), (20, 20, 20), -1)
+        cv2.rectangle(ar_frame, (20, 20), (640, 80), (70, 70, 70), 1)
+        cv2.putText(ar_frame, f"RoundWatch Supervision | Frame: {frame_idx:04d} ({timestamp:.2f}s)", (35, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 255, 255), 2)
+        cv2.putText(ar_frame, f"Active: {len(active_tracks)} | Dynamic IDs Assigned On-The-Fly: {tracker.next_id - 1}", (35, 68), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (200, 200, 200), 1)
 
         writer.write(ar_frame)
 
@@ -202,10 +209,10 @@ def run_full_pipeline(
     cap.release()
     writer.release()
     total_time = time.time() - t0
-    overall_fps = total_frames / total_time if total_time > 0 else 0
+    overall_fps = processed / total_time if total_time > 0 else 0
 
     print("\n[Pipeline] Video processing complete!")
-    print(f"  Processed {total_frames} frames in {total_time:.2f}s ({overall_fps:.1f} FPS)")
+    print(f"  Processed {processed} frames in {total_time:.2f}s ({overall_fps:.1f} FPS)")
     print(f"  AR Video Saved: {output_video_path}")
 
     # Export Clean Track Records from Pure Dynamic Tracker
@@ -266,7 +273,7 @@ def run_full_pipeline(
     )
 
     return {
-        "total_frames": total_frames,
+        "total_frames": processed,
         "processing_fps": round(overall_fps, 1),
         "video_path": str(output_video_path),
         "tracks_path": str(tracks_json_path),
@@ -275,5 +282,42 @@ def run_full_pipeline(
     }
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run the offline RoundWatch pipeline (YOLO + BoT-SORT + cross-camera fusion) "
+                    "on a recorded dual-camera video.",
+    )
+    def rel(path: Path) -> str:  # repo-relative defaults keep --help readable; project_file() resolves them
+        return path.relative_to(PROJECT_ROOT).as_posix()
+
+    parser.add_argument("--video", default=rel(DEFAULT_VIDEO),
+                        help="dual video, south | north side by side (default: %(default)s)")
+    parser.add_argument("--map", dest="map_name", default="town03", choices=sorted(MAPS),
+                        help="map the video was recorded on; sets camera poses and tracking region (default: %(default)s)")
+    parser.add_argument("--output-dir", default=rel(OUTPUT_DIR), help="where results are written (default: %(default)s)")
+    parser.add_argument("--yolo-model", default="yolo11s.pt",
+                        help="YOLO weights; a bare name is looked up in models/ (default: %(default)s)")
+    parser.add_argument("--classifier-model", default=rel(MODELS_DIR / "compliance_mlp.pt"),
+                        help="compliance classifier weights (default: %(default)s)")
+    parser.add_argument("--device", default="cuda:0", help="inference device, e.g. cuda:0 or cpu (default: %(default)s)")
+    parser.add_argument("--conf", type=float, default=0.25, help="YOLO confidence threshold (default: %(default)s)")
+    parser.add_argument("--imgsz", type=int, default=None,
+                        help="YOLO inference size in px (default: frame width, at least 1280)")
+    parser.add_argument("--max-frames", type=int, default=None, help="stop after this many frames (quick tests)")
+    args = parser.parse_args()
+
+    run_full_pipeline(
+        video_path=args.video,
+        map_name=args.map_name,
+        output_dir=args.output_dir,
+        yolo_model=args.yolo_model,
+        classifier_model=args.classifier_model,
+        device=args.device,
+        confidence=args.conf,
+        imgsz=args.imgsz,
+        max_frames=args.max_frames,
+    )
+
+
 if __name__ == "__main__":
-    run_full_pipeline()
+    main()

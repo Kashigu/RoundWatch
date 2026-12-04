@@ -213,6 +213,9 @@ def main() -> int:
 
     sumo_cfg = args.sumo_cfg or spec.sumo_cfg
     if args.route_seed is not None:
+        tools_dir = str(PROJECT_ROOT / "tools")  # the map builder is a standalone tool, not in the package
+        if tools_dir not in sys.path:
+            sys.path.append(tools_dir)
         import build_roundabout_2lane as builder
 
         folder = Path(spec.sumo_cfg).parent

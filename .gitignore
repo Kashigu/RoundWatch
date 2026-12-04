@@ -37,7 +37,7 @@ ENV/
 Thumbs.db
 
 # Everything generated (recordings, datasets, pipeline output, Ultralytics runs): see
-# scripts/runtime_paths.py. Deleting work/ loses nothing that cannot be re-created.
+# roundwatch/paths.py. Deleting work/ loses nothing that cannot be re-created.
 work/
 # Model weights live in models/ (only classifier_metrics.json is tracked)
 *.pt

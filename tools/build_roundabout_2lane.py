@@ -9,31 +9,38 @@ Geometry matches assets/configs/roundabout.yaml (centre (0, 0)):
 Each leg: 2-lane entry (right lane -> outer ring lane, left lane -> inner ring lane) and a
 1-lane exit, 80 m long.
 
-Outputs (assets/sumo/roundabout_2lane/):
+Outputs (in --out-dir):
     roundabout_2lane.nod.xml / .edg.xml   plain-XML sources (editable in netedit)
     roundabout_2lane.net.xml              SUMO network
     roundabout_2lane.xodr                 OpenDRIVE map for CARLA (generate_opendrive_world)
     roundabout_2lane.rou.xml              vehicle types + labelled demand (compliant / infractions)
     roundabout_2lane.sumocfg              SUMO configuration (step 0.05 s, 20 FPS)
 
+The output defaults to work/maps/roundabout_2lane/. The map the simulator uses is tracked in git
+(assets/sumo/roundabout_2lane/); replacing it has to be asked for with --out-dir.
+
 Coordinates: leg names follow the SUMO/netedit view (+y = north). CARLA mirrors the y axis,
 so in CARLA world coordinates the "north" leg is at negative y.
 
 Usage:
-    python tools/build_roundabout_2lane.py
+    python tools/build_roundabout_2lane.py                              # build into work/maps/
+    python tools/build_roundabout_2lane.py --out-dir assets/sumo/roundabout_2lane   # replace the tracked map
+    python tools/build_roundabout_2lane.py --routes-only --seed 7 --infraction-share 0.3
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 import random
 import subprocess
 from pathlib import Path
 
-from roundwatch.paths import PROJECT_ROOT, SUMO_DIR, sumo_binary
+from roundwatch.paths import PROJECT_ROOT, SUMO_DIR, WORK_DIR, project_file, sumo_binary
 
 NAME = "roundabout_2lane"
-OUT_DIR = SUMO_DIR / NAME
+OUT_DIR = SUMO_DIR / NAME                     # the tracked map used by maps.py
+DEFAULT_OUT_DIR = WORK_DIR / "maps" / NAME    # where the CLI builds unless told otherwise
 
 R_RING = 18.0        # ring edge centreline (2 lanes x 4 m -> lanes span 14-22 m)
 RING_LANE_W = 4.0
@@ -71,7 +78,7 @@ def _fmt(points) -> str:
     return " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
 
 
-def write_plain_xml() -> tuple[Path, Path]:
+def write_plain_xml(out_dir: Path = OUT_DIR) -> tuple[Path, Path]:
     nodes, edges = [], []
     for name, ang in LEGS:
         rx, ry = _pt(R_RING, ang)
@@ -121,21 +128,21 @@ def write_plain_xml() -> tuple[Path, Path]:
     ring_nodes = " ".join(f"ring_{n}" for n, _ in LEGS)
     edges.append(f'    <roundabout nodes="{ring_nodes}" edges="{" ".join(ring_ids)}"/>')
 
-    nod = OUT_DIR / f"{NAME}.nod.xml"
-    edg = OUT_DIR / f"{NAME}.edg.xml"
+    nod = out_dir / f"{NAME}.nod.xml"
+    edg = out_dir / f"{NAME}.edg.xml"
     nod.write_text("<nodes>\n" + "\n".join(nodes) + "\n</nodes>\n", encoding="utf-8")
     edg.write_text("<edges>\n" + "\n".join(edges) + "\n</edges>\n", encoding="utf-8")
     return nod, edg
 
 
-def run_netconvert(nod: Path, edg: Path) -> None:
+def run_netconvert(nod: Path, edg: Path, out_dir: Path = OUT_DIR) -> None:
     netconvert = sumo_binary().parent / ("netconvert.exe" if sumo_binary().suffix == ".exe" else "netconvert")
     cmd = [
         str(netconvert),
         "--node-files", str(nod),
         "--edge-files", str(edg),
-        "--output-file", str(OUT_DIR / f"{NAME}.net.xml"),
-        "--opendrive-output", str(OUT_DIR / f"{NAME}.xodr"),
+        "--output-file", str(out_dir / f"{NAME}.net.xml"),
+        "--opendrive-output", str(out_dir / f"{NAME}.xodr"),
         "--no-turnarounds", "true",
         "--junctions.corner-detail", "8",
         "--junctions.limit-turn-speed", "5.5",
@@ -177,7 +184,8 @@ def route_edges(entry_idx: int, exit_number: int) -> list[str]:
 
 
 def write_routes(infraction_share: float = 0.2, mean_headway_s: float = 4.0, seed: int = SEED,
-                 path: Path | None = None) -> Path:
+                 path: Path | None = None, sim_end: float = SIM_END) -> Path:
+    """Random labelled demand; departures stop 60 s before ``sim_end`` so every vehicle can finish."""
     rng = random.Random(seed)
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
@@ -188,7 +196,7 @@ def write_routes(infraction_share: float = 0.2, mean_headway_s: float = 4.0, see
 
     # Vehicle ids carry the ground-truth label: <entry>_exit<n>_<label>_<k>
     t, k = 0.0, 0
-    while t < SIM_END - 60.0:
+    while t < sim_end - 60.0:
         t += rng.expovariate(1.0 / mean_headway_s)
         e = rng.randrange(4)
         x = rng.choice((1, 2, 3))
@@ -210,7 +218,8 @@ def write_routes(infraction_share: float = 0.2, mean_headway_s: float = 4.0, see
     return path
 
 
-def write_sumocfg(routes: str = f"{NAME}.rou.xml", path: Path | None = None, seed: int = SEED) -> Path:
+def write_sumocfg(routes: str = f"{NAME}.rou.xml", path: Path | None = None, seed: int = SEED,
+                  sim_end: float = SIM_END) -> Path:
     """SUMO config; `routes` is relative to the config's folder (alternative demands for training data)."""
     path = path or OUT_DIR / f"{NAME}.sumocfg"
     path.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -222,7 +231,7 @@ def write_sumocfg(routes: str = f"{NAME}.rou.xml", path: Path | None = None, see
     </input>
     <time>
         <begin value="0"/>
-        <end value="{SIM_END:.0f}"/>
+        <end value="{sim_end:.0f}"/>
         <step-length value="0.05"/>
     </time>
     <processing>
@@ -239,12 +248,44 @@ def write_sumocfg(routes: str = f"{NAME}.rou.xml", path: Path | None = None, see
 
 
 def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    nod, edg = write_plain_xml()
-    run_netconvert(nod, edg)
-    write_routes()
-    write_sumocfg()
-    print(f"[build] Done -> {OUT_DIR}")
+    parser = argparse.ArgumentParser(
+        description="Build the 2-lane roundabout map (SUMO network, OpenDRIVE for CARLA, routes, config).",
+    )
+    parser.add_argument("--out-dir", default=DEFAULT_OUT_DIR.relative_to(PROJECT_ROOT).as_posix(),
+                        help="output folder (default: %(default)s). Pass assets/sumo/roundabout_2lane "
+                             "to replace the map the simulator uses (tracked in git)")
+    parser.add_argument("--routes-only", action="store_true",
+                        help="only rewrite the routes and the SUMO config; keep the existing network")
+    parser.add_argument("--seed", type=int, default=SEED, help="random seed for routes and SUMO (default: %(default)s)")
+    parser.add_argument("--infraction-share", type=float, default=0.2,
+                        help="share of exit-2+ vehicles that misuse the outer lane (default: %(default)s)")
+    parser.add_argument("--headway", type=float, default=4.0,
+                        help="mean time between departures in seconds (default: %(default)s)")
+    parser.add_argument("--sim-end", type=float, default=SIM_END,
+                        help="simulation length in seconds; departures stop 60 s earlier (default: %(default)s)")
+    args = parser.parse_args()
+
+    if not 0.0 <= args.infraction_share <= 1.0:
+        parser.error("--infraction-share must be between 0 and 1")
+    if args.headway <= 0:
+        parser.error("--headway must be positive")
+    if args.sim_end <= 60.0:
+        parser.error("--sim-end must be longer than 60 s")
+
+    out_dir = project_file(args.out_dir)
+    if args.routes_only and not (out_dir / f"{NAME}.net.xml").is_file():
+        parser.error(f"--routes-only needs an existing network: {out_dir / f'{NAME}.net.xml'} not found")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if not args.routes_only:
+        nod, edg = write_plain_xml(out_dir)
+        run_netconvert(nod, edg, out_dir)
+    write_routes(infraction_share=args.infraction_share, mean_headway_s=args.headway, seed=args.seed,
+                 path=out_dir / f"{NAME}.rou.xml", sim_end=args.sim_end)
+    write_sumocfg(path=out_dir / f"{NAME}.sumocfg", seed=args.seed, sim_end=args.sim_end)
+    print(f"[build] Done -> {out_dir}")
+    if out_dir.resolve() == OUT_DIR.resolve():
+        print("[build] This replaced the tracked map; review the changes with: git diff assets/sumo/roundabout_2lane")
 
 
 if __name__ == "__main__":
