@@ -52,7 +52,10 @@ from sumo_integration.sumo_simulation import SumoSimulation  # noqa: E402
 import traci  # noqa: E402  (SUMO tools are on sys.path; the bridge drives this same connection)
 
 from roundwatch.simulation.conditions import make_weather, needs_headlights, weather_to_dict  # noqa: E402
-from roundwatch.simulation.maps import dress_world, get_map, load_carla_world  # noqa: E402
+from roundwatch.simulation.maps import MAPS, dress_world, get_map, load_carla_world  # noqa: E402
+
+# Maps whose random demand --route-seed can generate (tools/build_roundabout_2lane.py)
+ROUTE_GENERATOR_MAPS = {"roundabout_2lane"}
 
 
 VEHICLE_TAGS = (14, 15, 16, 18, 19)  # Car, Truck, Bus, Motorcycle, Bicycle
@@ -160,13 +163,14 @@ class SyncCamera:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--map", default="roundabout_2lane")
+    ap.add_argument("--map", default="roundabout_2lane", choices=sorted(MAPS))
     ap.add_argument("--seconds", type=float, default=90.0)
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--out", default=None)
     ap.add_argument("--skip-seconds", type=float, default=3.0, help="warm-up before recording starts")
     ap.add_argument("--route-seed", type=int, default=None,
-                    help="regenerate the SUMO demand with this seed (different traffic, e.g. for training data)")
+                    help="regenerate the SUMO demand with this seed (different traffic, e.g. for training data); "
+                         f"only for maps with a route generator: {', '.join(sorted(ROUTE_GENERATOR_MAPS))}")
     ap.add_argument("--sumo-cfg", default=None,
                     help="run this SUMO config instead of the map's default, e.g. a scenario compiled by "
                          "roundwatch/bench/lane_compliance (cannot be combined with --route-seed)")
@@ -183,10 +187,20 @@ def main() -> int:
     args = ap.parse_args()
     if args.sumo_cfg and args.route_seed is not None:
         ap.error("--sumo-cfg and --route-seed are mutually exclusive")
+    if args.route_seed is not None and args.map not in ROUTE_GENERATOR_MAPS:
+        ap.error(f"--route-seed needs a route generator, which only exists for "
+                 f"{', '.join(sorted(ROUTE_GENERATOR_MAPS))}; {args.map} runs its fixed traffic "
+                 f"(or a compiled scenario via --sumo-cfg)")
 
     spec = get_map(args.map)
     W, H = (int(v) for v in args.res.lower().split("x"))
-    out = Path(args.out) if args.out else EVAL_DIR / spec.name
+    # Default folder names the run, so recordings with other seeds or weather don't overwrite it
+    default_name = spec.name
+    if args.route_seed is not None:
+        default_name += f"__seed{args.route_seed}"
+    if args.weather != "ClearNoon":
+        default_name += f"__{args.weather}"
+    out = Path(args.out) if args.out else EVAL_DIR / default_name
     for cam in args.cameras:
         (out / cam).mkdir(parents=True, exist_ok=True)
     dt = 0.05
