@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark 1, Phase 1 results: lane rules on the lane map</title>
+<style>
+:root { --ink:#1d2430; --muted:#5b6575; --line:#d9dee6; --accent:#1f6feb; --bg:#f6f8fb; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1060px; margin: 32px auto; background:#fff; padding: 36px 48px 48px; border:1px solid var(--line); border-radius:10px; }
+h1 { font-size: 26px; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 24px 0 8px; }
+p, li { max-width: 80ch; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; background:#eef1f5; padding: 1px 5px; border-radius:4px; }
+pre { background:#0f1720; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; }
+pre code { background:none; color:inherit; padding:0; }
+table { border-collapse: collapse; margin: 10px 0 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { border:1px solid var(--line); padding: 6px 10px; text-align:left; vertical-align: top; }
+thead th { background:#eef2f7; font-weight:600; }
+tbody tr:nth-child(even) td { background:#fafbfd; }
+td:not(:first-child):not(:nth-child(2)) { white-space: nowrap; }
+strong { color:#0b3d91; }
+main > p:first-of-type em { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Benchmark 1, Phase 1 results: lane rules on the lane map</h1>
+<p>2026-12-05, branch <code>Pedro</code>. The per-run reports are the <code>s101__…__lane_map</code> and <code>s102__…__lane_map</code> files in this folder.</p>
+<h2>Summary</h2>
+<ul><li><strong>The lane rules are right whenever the car's path is right.</strong> On the simulator's true positions (setup A) they classify every vehicle correctly and count every exit right, on all three maps and both seeds: 189 vehicles on s101 and 171 on <strong>s102, a seed the thresholds were not tuned on</strong>.</li><li><strong>No false accusations anywhere.</strong> No compliant driver was flagged for a violation in any run, with true positions or with the camera system's tracks.</li><li><strong>With the full camera system (setup B) the accuracy is 0.81 to 0.98.</strong> Every loss comes from detection and tracking, not from the rules.<ul><li>Town03 is the weak map (0.81 on both seeds), because tracks split when a car passes from one camera to the other or behind the central island.</li></ul></li><li><strong>Next step:</strong> fix cross-camera tracking on Town03. The rules don't need more work for now.</li></ul>
+<h2>What was measured</h2>
+<table><tbody><tr><td>Question</td><td>Is each vehicle's use of the roundabout lanes classified correctly (Art. 14.º-A)?</td></tr><tr><td>Classes</td><td>3: <code>COMPLIANT_EXIT1</code>, <code>COMPLIANT_EXIT2PLUS</code>, <code>INF_OUTER_MISUSE</code> (direct cutoffs are out of scope, see the notes)</td></tr><tr><td>Rule engine</td><td><code>roundwatch/compliance/lane_rules.py</code> on the lane map built from the SUMO network (<code>--engine lane_map</code>)</td></tr><tr><td>Setup A</td><td>rules on the simulator's true vehicle positions: is the rule itself right?</td></tr><tr><td>Setup B</td><td>rules on the deployed system's tracks: YOLO11s (imgsz 1280) + BoT-SORT per camera + cross-camera fusion</td></tr><tr><td>Ground truth</td><td>the <em>realized</em> label: what each car actually did, read from the SUMO lanes logged during the recording</td></tr><tr><td>Maps</td><td><code>town03</code> (CARLA Town03: irregular ring, 3 exits plus an entry-only road), <code>roundabout_2lane</code> (generated circle), <code>roundabout_oval</code> (generated ellipse, off-origin, narrower lanes, uneven legs)</td></tr><tr><td>Scenarios</td><td><strong>s101</strong>: 63 cars, 21 per class (the thresholds were chosen looking at it). <strong>s102</strong>: 57 cars, 19 per class, <strong>held out</strong></td></tr><tr><td>Conditions</td><td>ClearNoon, 20 FPS, two 1920×1080 pole cameras (south, north)</td></tr></tbody></table>
+<h2>Results</h2>
+<h3>Accuracy (all vehicles; a missed or unjudged vehicle counts as wrong)</h3>
+<table><thead><tr><th>Map</th><th>A, s101</th><th>A, s102</th><th>B, s101</th><th>B, s102</th></tr></thead><tbody><tr><td>Town03</td><td>1.000</td><td><strong>1.000</strong></td><td>0.810</td><td><strong>0.807</strong></td></tr><tr><td>roundabout_2lane</td><td>1.000</td><td><strong>1.000</strong></td><td>0.952</td><td><strong>0.982</strong></td></tr><tr><td>roundabout_oval</td><td>1.000</td><td><strong>1.000</strong></td><td>0.905</td><td><strong>0.930</strong></td></tr></tbody></table>
+<p>In setup A every other metric is 1.000 as well (coverage, violation precision and recall, exit count) on every map and seed, with 0 false accusations.</p>
+<h3>Setup B in detail</h3>
+<table><thead><tr><th>Map</th><th>Seed</th><th>Coverage</th><th>Accuracy</th><th>Accuracy when judged</th><th>Violation precision</th><th>Violation recall</th><th>False accusations</th><th>Exit count correct</th></tr></thead><tbody><tr><td>Town03</td><td>s101</td><td>0.921</td><td>0.810</td><td>0.879</td><td>1.000</td><td>0.727</td><td>0</td><td>0.879</td></tr><tr><td>Town03</td><td>s102</td><td>0.877</td><td>0.807</td><td>0.920</td><td>1.000</td><td>0.684</td><td>0</td><td>0.920</td></tr><tr><td>roundabout_2lane</td><td>s101</td><td>0.952</td><td>0.952</td><td>1.000</td><td>1.000</td><td>1.000</td><td>0</td><td>1.000</td></tr><tr><td>roundabout_2lane</td><td>s102</td><td>0.982</td><td>0.982</td><td>1.000</td><td>1.000</td><td>0.947</td><td>0</td><td>1.000</td></tr><tr><td>roundabout_oval</td><td>s101</td><td>0.921</td><td>0.905</td><td>0.983</td><td>1.000</td><td>0.952</td><td>0</td><td>0.983</td></tr><tr><td>roundabout_oval</td><td>s102</td><td>0.930</td><td>0.930</td><td>1.000</td><td>1.000</td><td>0.947</td><td>0</td><td>1.000</td></tr></tbody></table>
+<p><em>Coverage</em>: share of vehicles that got a verdict. A car whose entry or exit was never seen is "not judged" instead of guessed.</p>
+<h3>Tracking behind setup B</h3>
+<table><thead><tr><th>Map</th><th>Seed</th><th>Vehicles</th><th>Never tracked</th><th>Split over 2+ tracks</th><th>Tracks</th><th>Ghost tracks (none flagged)</th></tr></thead><tbody><tr><td>Town03</td><td>s101</td><td>63</td><td>1</td><td>6</td><td>71</td><td>1</td></tr><tr><td>Town03</td><td>s102</td><td>57</td><td>3</td><td>6</td><td>62</td><td>2</td></tr><tr><td>roundabout_2lane</td><td>s101</td><td>63</td><td>0</td><td>3</td><td>86</td><td>11</td></tr><tr><td>roundabout_2lane</td><td>s102</td><td>57</td><td>0</td><td>4</td><td>78</td><td>8</td></tr><tr><td>roundabout_oval</td><td>s101</td><td>63</td><td>1</td><td>3</td><td>75</td><td>1</td></tr><tr><td>roundabout_oval</td><td>s102</td><td>57</td><td>0</td><td>0</td><td>66</td><td>1</td></tr></tbody></table>
+<h3>Where setup B loses vehicles (s102)</h3>
+<table><thead><tr><th>Map</th><th>Not judged</th><th>Never tracked</th><th>Wrong class</th></tr></thead><tbody><tr><td>Town03</td><td>4</td><td>3</td><td>4: three misusers seen as 1st-exit cars, one 2nd-exit car seen as 1st exit</td></tr><tr><td>roundabout_2lane</td><td>1</td><td>0</td><td>0</td></tr><tr><td>roundabout_oval</td><td>4</td><td>0</td><td>0</td></tr></tbody></table>
+<p>The wrong classes on Town03 all come from wrong exit counts. A track that splits loses part of the trip, so the part judged appears to leave at an earlier exit. Every flagged violation was a real one.</p>
+<h2>Compared with the old engine</h2>
+<p>The radius-threshold engine (<code>RoundaboutGeometry</code>, <code>--engine radius</code>) scored, on s101 with true positions and 4 classes: Town03 <strong>0.413</strong>, roundabout_oval 0.968, roundabout_2lane 1.000. Those numbers are not directly comparable with the 3-class scores above. The large gap on Town03 is the reason the lane map was built: a fixed circle doesn't fit Town03's ring, and the old engine counted 4 exits where Town03 has 3.</p>
+<h2>Notes and limits</h2>
+<ul><li><strong>Direct cutoffs are out of scope (3 classes).</strong> Physically, a late lane change and a cutoff look the same: SUMO labels the move compliant on the generated maps and a cutoff on Town03. On Town03 many cars meant as compliant 2nd+ exits are realized as cutoffs: 19 of 20 in s101 and 17 of 19 in s102. They are scored as <code>COMPLIANT_EXIT2PLUS</code> here. The 4-class labels are kept in every report (<code>true_4class</code>, <code>pred_4class</code>).</li><li><strong>Thresholds were tuned on s101.</strong> The s102 numbers are the independent ones. They match s101, so the rules have not been overfitted to s101.</li><li><strong>One run per map and seed, clear weather only.</strong> Other weather and lighting conditions are not measured yet.</li><li><strong>Simulation only.</strong> True positions and labels come from CARLA and SUMO.</li><li><strong>Lane map check.</strong> At the recorded true positions, <code>LaneMap.locate</code> agrees with the lane SUMO reported for 98.3% (2lane), 98.9% (oval) and 99.8% (Town03) of ring positions. The rest happen during lane changes: SUMO reports the lane of the front bumper, while the recording gives the car's centre.</li></ul>
+<h2>Next steps</h2>
+<ol><li><strong>Cross-camera tracking on Town03:</strong> keep one ID through the camera hand-over and the central-island occlusion. This limits Town03 recall (0.68–0.73) and exit counting.</li><li>Measure other weather conditions with the same seeds. The scenarios can be re-recorded with <code>--weather</code>.</li><li>Phase 3 route model, to replace the MLP and the remaining <code>RoundaboutGeometry</code> code.</li></ol>
+<h2>Reproduce</h2>
+<pre><code>python -m roundwatch.bench.lane_compliance.scenario --name s102 --seed 102
+python -m roundwatch.bench.lane_compliance.record --scenario s102 --map town03        # needs a CARLA server
+python -m roundwatch.bench.lane_compliance.evaluate --recording work/eval/s102__town03__ClearNoon --setups A B
+python -m roundwatch.visualization.lane_map_view                                        # lane map check images</code></pre>
+</main>
+</body>
+</html>
