@@ -64,11 +64,30 @@ def test_exit_numbers_count_exits_only(two_lane, town03):
         town03.exit_number("R28", "R61")
 
 
+def test_roundabout_oval_follows_the_ellipse():
+    # Centre CARLA (150, 90); ring centreline 21.5 m along SUMO 55 deg (CARLA -55), 17 m across.
+    oval = load_lane_map("roundabout_oval")
+    assert oval.centre == pytest.approx((150.0, 90.0), abs=0.5)
+    assert [leg.name for leg in oval.exits] == ["E", "N", "W", "S"]
+
+    def at(r, carla_deg):
+        return oval.locate(150.0 + r * math.cos(math.radians(carla_deg)), 90.0 + r * math.sin(math.radians(carla_deg)))
+
+    long_axis, short_axis = -55.0, -145.0
+    assert at(15.0, long_axis).zone == "island"          # inside the long end of the island
+    assert (at(19.5, long_axis).zone, at(19.5, long_axis).lane_from_inside) == ("ring", 0)
+    assert (at(23.5, long_axis).zone, at(23.5, long_axis).lane_from_inside) == ("ring", 1)
+    assert (at(15.0, short_axis).zone, at(15.0, short_axis).lane_from_inside) == ("ring", 0)
+    assert (at(19.5, short_axis).zone, at(19.5, short_axis).lane_from_inside) == ("ring", 1)
+    assert at(23.5, short_axis).zone == "outside"
+    # The same radius is the inner lane on one axis and the outer lane on the other: no circle can do this.
+
+
 def test_lane_map_and_scenario_adapters_share_the_map_registry():
     from roundwatch.bench.lane_compliance.sumo_maps import get_adapter
     from roundwatch.simulation.maps import get_map
 
-    for name in ("town03", "roundabout_2lane"):
+    for name in ("town03", "roundabout_2lane", "roundabout_oval"):
         spec, adapter = get_map(name), get_adapter(name)
         assert adapter.ring_edges == spec.ring_edges
         # Scenarios use the roads that are both entry and exit, in the same order.

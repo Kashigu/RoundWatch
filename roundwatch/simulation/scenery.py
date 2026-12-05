@@ -111,17 +111,51 @@ def _circle(r: float, n: int = 240) -> List[Pt]:
     return [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n)) for k in range(n + 1)]
 
 
+@dataclass(frozen=True)
+class RingOutline:
+    """The circulatory carriageway in the SUMO frame: its centreline (the divider between the two
+    ring lanes) is an ellipse, a circle when both semi-axes are equal; one lane either side."""
+
+    centre: Pt = (0.0, 0.0)
+    semi_axes: Pt = (18.0, 18.0)
+    rotation_deg: float = 0.0
+    lane_w: float = 4.0
+
+    @classmethod
+    def from_radii(cls, ring_radii: Tuple[float, float, float]) -> "RingOutline":
+        """Circle at the origin from (inner edge, lane divider, outer edge) radii."""
+        r_in, r_mid, _r_out = ring_radii
+        return cls((0.0, 0.0), (r_mid, r_mid), 0.0, r_mid - r_in)
+
+    def radius(self, deg: float) -> float:
+        """Distance from the centre to the centreline in direction ``deg`` (SUMO frame)."""
+        a, b = self.semi_axes
+        psi = math.radians(deg - self.rotation_deg)
+        return a * b / math.hypot(b * math.cos(psi), a * math.sin(psi))
+
+    def at(self, r: float, deg: float) -> Pt:
+        rad = math.radians(deg)
+        return self.centre[0] + r * math.cos(rad), self.centre[1] + r * math.sin(rad)
+
+    def curve(self, offset: float, n: int = 240) -> List[Pt]:
+        """Closed polyline ``offset`` metres outside the centreline (negative = towards the island)."""
+        pts = [self.at(self.radius(360.0 * k / n), 360.0 * k / n) for k in range(n + 1)]
+        return _offset_polyline(pts, offset)  # counter-clockwise, so "right" is outwards
+
+
 # ---------------------------------------------------------------- marking layout (SUMO frame)
 
-def marking_polylines(net: Any, ring_radii: Tuple[float, float, float]) -> List[Tuple[List[Pt], Optional[Tuple[float, float]]]]:
+def marking_polylines(net: Any, ring_radii: Tuple[float, float, float] = (14.0, 18.0, 22.0),
+                      ring: Optional[RingOutline] = None) -> List[Tuple[List[Pt], Optional[Tuple[float, float]]]]:
     """(polyline, dash) pairs in SUMO coordinates for a roundabout network.
 
-    ring_radii = (inner edge, lane divider, outer edge) of the circulatory carriageway.
+    The ring is ``ring`` if given, else a circle at the origin with ring_radii = (inner edge,
+    lane divider, outer edge) of the circulatory carriageway.
     """
-    r_in, r_mid, _r_out = ring_radii
+    ring = ring or RingOutline.from_radii(ring_radii)
     lines: List[Tuple[List[Pt], Optional[Tuple[float, float]]]] = [
-        (_circle(r_in), None),         # inner edge of the ring (central island), solid
-        (_circle(r_mid), DASH),        # divider between inner and outer ring lanes, dashed
+        (ring.curve(-ring.lane_w), None),  # inner edge of the ring (central island), solid
+        (ring.curve(0.0), DASH),           # divider between inner and outer ring lanes, dashed
     ]
     for edge in net.getEdges():
         eid = edge.getID()
@@ -158,7 +192,8 @@ def give_way_lines(net: Any, pull: float = 0.3) -> List[List[Pt]]:
     return out
 
 
-def splitter_islands(net: Any, line_gap: float = ISLAND_LINE_GAP, max_r: float = ISLAND_RADIUS) -> List[Tuple[Any, Any]]:
+def splitter_islands(net: Any, line_gap: float = ISLAND_LINE_GAP, max_r: float = ISLAND_RADIUS,
+                     centre: Pt = (0.0, 0.0)) -> List[Tuple[Any, Any]]:
     """(entry edge, shapely polygon) per splitter island (SUMO frame), inset from the painted edge lines."""
     from shapely.geometry import Point, Polygon
 
@@ -171,7 +206,7 @@ def splitter_islands(net: Any, line_gap: float = ISLAND_LINE_GAP, max_r: float =
         border_in = _offset_polyline(li.getShape(), -li.getWidth() / 2.0)    # far -> ring
         border_out = _offset_polyline(lo.getShape(), -lo.getWidth() / 2.0)   # ring -> far
         poly = Polygon(border_in + border_out).buffer(0)
-        poly = poly.buffer(-line_gap).intersection(Point(0.0, 0.0).buffer(max_r, 64))
+        poly = poly.buffer(-line_gap).intersection(Point(*centre).buffer(max_r, 64))
         if not poly.is_empty:
             polys.append((edge, max(getattr(poly, "geoms", [poly]), key=lambda g: g.area)))
     return polys
@@ -246,10 +281,15 @@ class _Spawner:
 
 
 def decorate_roundabout(client: Any, world: Any, net_file: str, ring_radii: Tuple[float, float, float] = (14.0, 18.0, 22.0),
-                        seed: int = 7) -> Scenery:
-    """Dress a roundabout OpenDRIVE world. Requires SUMO's ``sumolib`` on sys.path."""
+                        seed: int = 7, ring: Optional[RingOutline] = None) -> Scenery:
+    """Dress a roundabout OpenDRIVE world. Requires SUMO's ``sumolib`` on sys.path.
+
+    ``ring`` describes the circulatory carriageway (centre, ellipse, lane width); without it the
+    ring is a circle at the origin with ``ring_radii``. Everything is placed relative to it.
+    """
     import sumolib
 
+    ring = ring or RingOutline.from_radii(ring_radii)
     # Talk to the world through `client` (callers pass one with a long timeout): painting ~5k
     # tiles takes longer than the 2 s timeout of the CARLA-SUMO bridge's own client.
     world = client.get_world()
@@ -258,6 +298,14 @@ def decorate_roundabout(client: Any, world: Any, net_file: str, ring_radii: Tupl
 
     def to_carla(p: Pt) -> Pt:  # same transform as CARLA's SUMO bridge (BridgeHelper)
         return (p[0] - ox, -(p[1] - oy))
+
+    def rel(p: Pt) -> Pt:  # SUMO point relative to the ring centre
+        return p[0] - ring.centre[0], p[1] - ring.centre[1]
+
+    ccx, ccy = to_carla(ring.centre)  # ring centre, CARLA frame
+
+    def around(r: float, a: float) -> Pt:  # CARLA point at distance r, CARLA angle a (rad), from the centre
+        return ccx + r * math.cos(a), ccy + r * math.sin(a)
 
     sp = _Spawner(client, world, to_carla)
     rng = random.Random(seed)
@@ -272,17 +320,18 @@ def decorate_roundabout(client: Any, world: Any, net_file: str, ring_radii: Tupl
     while x < extent:
         y = -extent
         while y < extent:
-            ground.append((plane_ground, sp.tf(x + gw / 2, y + gh / 2, -0.06 - 0.1 * GROUND_SCALE, pitch=PLANE_PITCH)))
+            ground.append((plane_ground, sp.tf(ccx + x + gw / 2, ccy + y + gh / 2, -0.06 - 0.1 * GROUND_SCALE,
+                                               pitch=PLANE_PITCH)))
             y += gh
         x += gw
     sp.paint(ground, (72, 112, 48), noise=16, seed=seed)
 
     # 2. Road markings
     def keep(p: Pt) -> bool:
-        return math.hypot(*p) <= PAINT_RADIUS
+        return math.hypot(*rel(p)) <= PAINT_RADIUS
 
     tiles = []
-    for poly, dash in marking_polylines(net, ring_radii):
+    for poly, dash in marking_polylines(net, ring=ring):
         for p, heading in _sample(poly, MARK_STEP, dash, keep):
             cx, cy = to_carla(p)
             tiles.append((plane_mark, sp.tf(cx, cy, MARK_Z, yaw=-math.degrees(heading), pitch=PLANE_PITCH)))
@@ -299,45 +348,48 @@ def decorate_roundabout(client: Any, world: Any, net_file: str, ring_radii: Tupl
     plane_igrass = sp.mesh_bp(PLANE, ISLAND_GRASS_SCALE)
     curb_tiles, grass_tiles = [], []
     cstep = PLANE_SIZE[0] * CURB_SCALE
-    islands = splitter_islands(net)
+    islands = splitter_islands(net, centre=ring.centre)
     for edge, poly in islands:
         curb_line = poly.buffer(-CURB_W / 2.0)
         for part in getattr(curb_line, "geoms", [curb_line]):
             for p, heading in _sample(list(part.exterior.coords), cstep):
                 cx, cy = to_carla(p)
                 curb_tiles.append((plane_curb, sp.tf(cx, cy, ISLAND_Z + 0.005, yaw=-math.degrees(heading), pitch=PLANE_PITCH)))
-        axis = math.degrees(math.atan2(*reversed(edge.getToNode().getCoord())))
+        axis = math.degrees(math.atan2(*reversed(rel(edge.getToNode().getCoord()))))
         gdu, gdv = PLANE_SIZE[0] * ISLAND_GRASS_SCALE, PLANE_SIZE[1] * ISLAND_GRASS_SCALE
         for p, a in _grid_tiles(poly.buffer(-0.05), axis, gdu, gdv):
             cx, cy = to_carla(p)
             grass_tiles.append((plane_igrass, sp.tf(cx, cy, ISLAND_Z, yaw=-math.degrees(a), pitch=PLANE_PITCH)))
-    for p, heading in _sample(_circle(ring_radii[0] - ISLAND_LINE_GAP - CURB_W / 2.0, 360), cstep):
+    for p, heading in _sample(ring.curve(-ring.lane_w - ISLAND_LINE_GAP - CURB_W / 2.0, 360), cstep):
         cx, cy = to_carla(p)
         curb_tiles.append((plane_curb, sp.tf(cx, cy, ISLAND_Z + 0.005, yaw=-math.degrees(heading), pitch=PLANE_PITCH)))
     sp.paint(grass_tiles, (88, 128, 56), noise=14, seed=seed + 1)
     sp.paint(curb_tiles, (196, 194, 186))
 
     # 3. Central island: fountain, ring of bushes, cypresses, garden lamps
-    r_island = ring_radii[0]
-    props = [(sp.lib.find("static.prop.fountain"), sp.tf(0.0, 0.0, 0.0))]
+    def island_edge(a: float) -> float:  # island radius in CARLA direction a (rad); SUMO angle is -a
+        return ring.radius(-math.degrees(a)) - ring.lane_w
+
+    props = [(sp.lib.find("static.prop.fountain"), sp.tf(ccx, ccy, 0.0))]
     for k in range(12):
         a = 2 * math.pi * (k + 0.5) / 12
-        props.append((sp.mesh_bp(rng.choice(BUSHES)), sp.tf((r_island - 2.5) * math.cos(a), (r_island - 2.5) * math.sin(a), 0.0, yaw=rng.uniform(0, 360))))
+        props.append((sp.mesh_bp(rng.choice(BUSHES)), sp.tf(*around(island_edge(a) - 2.5, a), 0.0, yaw=rng.uniform(0, 360))))
     for k in range(6):
         a = 2 * math.pi * k / 6
-        props.append((sp.mesh_bp(CYPRESS), sp.tf(7.5 * math.cos(a), 7.5 * math.sin(a), 0.0)))
-        props.append((sp.lib.find("static.prop.gardenlamp"), sp.tf(10.0 * math.cos(a + 0.5), 10.0 * math.sin(a + 0.5), 0.0)))
+        props.append((sp.mesh_bp(CYPRESS), sp.tf(*around(7.5, a), 0.0)))
+        props.append((sp.lib.find("static.prop.gardenlamp"), sp.tf(*around(10.0, a + 0.5), 0.0)))
 
     # 4. Splitter islands: Town03 double-arm highway lights, cypresses and a bollard at the nose.
-    #    Lights sit behind the camera poles (30 m) so they never block the camera view.
+    #    Lights sit behind the camera poles (~30 m) so they never block the camera view.
     from shapely.geometry import LineString
 
     for edge, poly in islands:
-        axis = math.atan2(*reversed(edge.getToNode().getCoord()))
+        axis = math.atan2(*reversed(rel(edge.getToNode().getCoord())))
         ux, uy = math.cos(axis), math.sin(axis)
+        sx, sy = ring.centre
 
-        def on_island(r: float) -> Optional[Pt]:
-            cut = LineString([(r * ux - 10 * uy, r * uy + 10 * ux), (r * ux + 10 * uy, r * uy - 10 * ux)])
+        def on_island(r: float, ux: float = ux, uy: float = uy, poly: Any = poly) -> Optional[Pt]:
+            cut = LineString([(sx + r * ux - 10 * uy, sy + r * uy + 10 * ux), (sx + r * ux + 10 * uy, sy + r * uy - 10 * ux)])
             seg = cut.intersection(poly)
             return None if seg.is_empty else to_carla(tuple(seg.centroid.coords[0]))
 
@@ -351,38 +403,41 @@ def decorate_roundabout(client: Any, world: Any, net_file: str, ring_radii: Tupl
             pt = on_island(r)
             if pt:
                 props.append((sp.mesh_bp(CYPRESS), sp.tf(pt[0], pt[1], ISLAND_Z, yaw=rng.uniform(0, 360))))
-        nose_r = min(math.hypot(*c) for c in poly.exterior.coords) + 0.8
+        nose_r = min(math.hypot(*rel(c)) for c in poly.exterior.coords) + 0.8
         pt = on_island(nose_r)
         if pt:
             props.append((sp.mesh_bp(BOLLARD), sp.tf(pt[0], pt[1], ISLAND_Z, yaw=yaw_across)))
 
     # 5. Street lights around the ring and trees along the approaches (outside the road)
-    legs = [math.degrees(math.atan2(*reversed(to_carla(e.getToNode().getCoord()))))
-            for e in net.getEdges() if e.getID().startswith("in_")]
+    legs = []
+    for e in net.getEdges():
+        if e.getID().startswith("in_"):
+            nx_, ny_ = to_carla(e.getToNode().getCoord())
+            legs.append(math.degrees(math.atan2(ny_ - ccy, nx_ - ccx)))
     for leg in legs:
         for off in (-45.0, 45.0):
             a = math.radians(leg + off)
-            props.append((sp.mesh_bp(STREET_LIGHT), sp.tf(26.5 * math.cos(a), 26.5 * math.sin(a), 0.0,
-                                                          yaw=math.degrees(a) + 180.0)))
+            r = island_edge(a) + 2 * ring.lane_w + 4.5  # 4.5 m outside the ring's outer edge
+            props.append((sp.mesh_bp(STREET_LIGHT), sp.tf(*around(r, a), 0.0, yaw=math.degrees(a) + 180.0)))
         rad = math.radians(leg)
         ux, uy, nx, ny = math.cos(rad), math.sin(rad), -math.sin(rad), math.cos(rad)
         for d in range(40, 100, 12):
             for side in (-1, 1):
                 lat = side * rng.uniform(14.5, 17.0)
                 props.append((sp.mesh_bp(rng.choice(TREES), rng.uniform(0.8, 1.1)),
-                              sp.tf(d * ux + lat * nx, d * uy + lat * ny, 0.0, yaw=rng.uniform(0, 360))))
+                              sp.tf(ccx + d * ux + lat * nx, ccy + d * uy + lat * ny, 0.0, yaw=rng.uniform(0, 360))))
 
     # 6. Buildings in the four quadrants between the legs, facing the roundabout
     for leg in legs:
         for k, (r, da) in enumerate(((58.0, 45.0), (82.0, 30.0), (82.0, 60.0))):
             a = math.radians(leg + da)
-            props.append((sp.mesh_bp(rng.choice(BUILDINGS)), sp.tf(r * math.cos(a), r * math.sin(a), 0.0,
-                                                                   yaw=math.degrees(a) + 180.0)))
+            props.append((sp.mesh_bp(rng.choice(BUILDINGS)), sp.tf(*around(r, a), 0.0, yaw=math.degrees(a) + 180.0)))
         for d in (48.0, 70.0):  # bushes between the buildings
             a = math.radians(leg + 45.0)
-            props.append((sp.mesh_bp(rng.choice(BUSHES)), sp.tf((d - 12) * math.cos(a) + 6, (d - 12) * math.sin(a), 0.0)))
-    props.append((sp.lib.find("static.prop.busstop"), sp.tf(*to_carla((48.0, -9.5)), 0.0, yaw=0.0)))
-    props.append((sp.lib.find("static.prop.bench01"), sp.tf(*to_carla((-30.0, 9.0)), 0.0, yaw=180.0)))
+            bx, by = around(d - 12, a)
+            props.append((sp.mesh_bp(rng.choice(BUSHES)), sp.tf(bx + 6, by, 0.0)))
+    props.append((sp.lib.find("static.prop.busstop"), sp.tf(*to_carla((ring.centre[0] + 48.0, ring.centre[1] - 9.5)), 0.0, yaw=0.0)))
+    props.append((sp.lib.find("static.prop.bench01"), sp.tf(*to_carla((ring.centre[0] - 30.0, ring.centre[1] + 9.0)), 0.0, yaw=180.0)))
     sp.batch(props)
 
     world.tick()

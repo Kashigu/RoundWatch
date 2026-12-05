@@ -121,6 +121,30 @@ MAPS: Dict[str, MapSpec] = {
         scenery=True,
         tracking_roi=((0.0, 0.0), 60.0),
     ),
+    "roundabout_oval": MapSpec(
+        name="roundabout_oval",
+        description="roundabout_2lane's layout made deliberately different (tools/build_roundabout_2lane.py "
+                    "--design roundabout_oval): off-origin, elliptical, narrower lanes, uneven legs",
+        sumo_cfg="assets/sumo/roundabout_oval/roundabout_oval.sumocfg",
+        sumo_net="assets/sumo/roundabout_oval/roundabout_oval.net.xml",
+        xodr="assets/sumo/roundabout_oval/roundabout_oval.xodr",
+        # Centre CARLA (150, 90). Poles on the splitter islands of SUMO legs N and S, 8 m beyond the
+        # ring's outer edge (30.4 m from the centre), looking at the centre.
+        cam_south=CameraPose((144.73, 60.10, 11.5), (-28.0, 80.0, 0.0)),
+        cam_north=CameraPose((155.27, 119.90, 11.5), (-28.0, -100.0, 0.0)),
+        legs=(LegSpec("E", "in_E", "out_E"), LegSpec("N", "in_N", "out_N"),
+              LegSpec("W", "in_W", "out_W"), LegSpec("S", "in_S", "out_S")),
+        ring_edges=("ring_EN", "ring_NW", "ring_WS", "ring_SE"),
+        # Best circle the old radius rules can use: correct centre and leg angles, radii averaged
+        # around the ellipse (ring centreline 17-21.5 m, mean 19.05 m; lanes 3.5 m). A circle can't
+        # follow an ellipse, which is the point of this map.
+        geometry={"center": (150.0, 90.0), "r_island": 15.6, "r_inner": 19.1, "r_outer": 22.6,
+                  "leg_angles": [350.0, 260.0, 175.0, 80.0]},
+        scenery=True,
+        tracking_roi=((150.0, 90.0), 60.0),
+        # Ring outline for the runtime scenery (SUMO frame), as built by the design
+        extra={"ring": {"centre": (150.0, -90.0), "semi_axes": (21.5, 17.0), "rotation_deg": 55.0, "lane_w": 3.5}},
+    ),
 }
 
 
@@ -192,6 +216,7 @@ def dress_world(client: Any, world: Any, spec: MapSpec) -> Optional[Any]:
     """Spawn the map's runtime scenery (buildings, markings, ...) if it has any. Returns a Scenery handle."""
     if not spec.scenery:
         return None
-    from roundwatch.simulation.scenery import decorate_roundabout
+    from roundwatch.simulation.scenery import RingOutline, decorate_roundabout
 
-    return decorate_roundabout(client, world, spec.sumo_net)
+    ring = RingOutline(**spec.extra["ring"]) if "ring" in spec.extra else None  # default: circle at the origin
+    return decorate_roundabout(client, world, spec.sumo_net, ring=ring)

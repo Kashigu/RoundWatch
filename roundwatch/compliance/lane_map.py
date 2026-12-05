@@ -120,7 +120,7 @@ class LanePosition:
 class LaneMap:
     name: str
     centre: Point2
-    island_radius: float
+    island_radius: float    # smallest distance from the centre to the ring (the island may be oval)
     legs: Tuple[Leg, ...]
     lanes: Tuple[LaneArea, ...]
     lines: Tuple[LaneLine, ...]
@@ -129,7 +129,21 @@ class LaneMap:
 
     def __post_init__(self) -> None:
         self._tree = STRtree([lane.polygon for lane in self.lanes])
-        self._island = Point(self.centre).buffer(self.island_radius)
+        self._island = self._island_shape()
+
+    def _island_shape(self) -> Polygon:
+        """The central island: the hole the ring's lanes enclose around the centre (follows an
+        oval ring); a circle of ``island_radius`` if the ring lanes don't close."""
+        from shapely.ops import unary_union
+
+        c = Point(self.centre)
+        ring = unary_union([ln.polygon for ln in self.lanes if ln.zone == "ring"])
+        for part in getattr(ring, "geoms", [ring]):
+            for hole in part.interiors:
+                island = Polygon(hole)
+                if island.contains(c):
+                    return island
+        return c.buffer(self.island_radius)
 
     # --- queries ---------------------------------------------------------------------------
     def lanes_at(self, x: float, y: float) -> List[LaneArea]:

@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-05T16:21:41.534910+00:00 by Eclipse SUMO netconvert 1.28.0
+<netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <node-files value="C:\Users\light\Desktop\RoundWatch\work\maps\roundabout_oval\roundabout_oval.nod.xml"/>
+        <edge-files value="C:\Users\light\Desktop\RoundWatch\work\maps\roundabout_oval\roundabout_oval.edg.xml"/>
+    </input>
+
+    <output>
+        <output-file value="C:\Users\light\Desktop\RoundWatch\work\maps\roundabout_oval\roundabout_oval.net.xml"/>
+        <opendrive-output value="C:\Users\light\Desktop\RoundWatch\work\maps\roundabout_oval\roundabout_oval.xodr"/>
+        <opendrive-output.straight-threshold value="1e-6"/>
+    </output>
+
+    <processing>
+        <offset.disable-normalization value="true"/>
+    </processing>
+
+    <junctions>
+        <no-turnarounds value="true"/>
+        <junctions.corner-detail value="8"/>
+        <junctions.limit-turn-speed value="5.5"/>
+        <rectangular-lane-cut value="true"/>
+    </junctions>
+
+</netconvertConfiguration>
+-->
+
+<net version="1.20" junctionCornerDetail="8" rectangularLaneCut="true" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="0.00,0.00" convBoundary="66.69,-172.85,232.85,-7.15" origBoundary="66.69,-172.85,232.85,-7.15" projParameter="!"/>
+
+    <edge id=":ring_E_0" function="internal">
+        <lane id=":ring_E_0_0" index="0" speed="11.11" length="13.60" width="3.50" shape="176.83,-78.80 174.71,-78.65 172.05,-77.55 168.85,-75.49 165.11,-72.49"/>
+        <lane id=":ring_E_0_1" index="1" speed="11.11" length="16.55" width="3.50" shape="177.39,-82.00 174.40,-81.94 170.98,-80.77 167.12,-78.50 162.82,-75.13"/>
+    </edge>
+    <edge id=":ring_E_2" function="internal">
+        <lane id=":ring_E_2_0" index="0" speed="7.21" length="9.63" width="3.25" shape="169.36,-92.38 170.46,-90.19 172.10,-88.73 174.27,-88.02 176.98,-88.03"/>
+    </edge>
+    <edge id=":ring_E_3" function="internal">
+        <lane id=":ring_E_3_0" index="0" speed="8.33" length="19.59" width="3.50" shape="169.36,-92.38 170.64,-86.39 170.35,-81.08 168.51,-76.45 165.11,-72.49"/>
+        <lane id=":ring_E_3_1" index="1" speed="8.33" length="19.59" width="3.50" shape="166.04,-91.30 167.10,-86.37 166.92,-82.04 165.49,-78.29 162.82,-75.13"/>
+    </edge>
+    <edge id=":ring_N_0" function="internal">
+        <lane id=":ring_N_0_0" index="0" speed="6.13" length="8.91" width="3.25" shape="153.21,-68.19 150.68,-67.99 148.98,-67.02 148.10,-65.30 148.06,-62.82"/>
+    </edge>
+    <edge id=":ring_N_1" function="internal">
+        <lane id=":ring_N_1_0" index="0" speed="8.33" length="17.51" width="3.50" shape="153.21,-68.19 147.75,-68.76 144.06,-69.97 140.91,-72.33 137.03,-76.30"/>
+        <lane id=":ring_N_1_1" index="1" speed="8.33" length="17.51" width="3.50" shape="153.42,-71.68 148.74,-72.18 145.59,-73.24 142.90,-75.28 139.58,-78.70"/>
+    </edge>
+    <edge id=":ring_N_3" function="internal">
+        <lane id=":ring_N_3_0" index="0" speed="8.49" length="11.95" width="3.50" shape="139.74,-65.47 140.57,-68.07 140.39,-70.74 139.21,-73.48 137.03,-76.30"/>
+        <lane id=":ring_N_3_1" index="1" speed="9.78" length="16.12" width="3.50" shape="142.62,-63.98 143.87,-67.68 143.78,-71.36 142.35,-75.03 139.58,-78.70"/>
+    </edge>
+    <edge id=":ring_S_0" function="internal">
+        <lane id=":ring_S_0_0" index="0" speed="8.60" length="11.99" width="3.50" shape="160.26,-114.53 159.47,-111.99 159.67,-109.32 160.85,-106.54 163.03,-103.63"/>
+        <lane id=":ring_S_0_1" index="1" speed="9.89" length="16.08" width="3.50" shape="157.38,-116.02 156.17,-112.40 156.27,-108.74 157.69,-105.04 160.43,-101.29"/>
+    </edge>
+    <edge id=":ring_S_2" function="internal">
+        <lane id=":ring_S_2_0" index="0" speed="6.15" length="8.82" width="3.25" shape="146.83,-111.80 149.34,-112.06 151.02,-113.05 151.89,-114.75 151.94,-117.19"/>
+    </edge>
+    <edge id=":ring_S_3" function="internal">
+        <lane id=":ring_S_3_0" index="0" speed="8.33" length="17.23" width="3.50" shape="146.83,-111.80 151.27,-111.17 155.45,-109.60 159.37,-107.08 163.03,-103.63"/>
+        <lane id=":ring_S_3_1" index="1" speed="8.33" length="17.23" width="3.50" shape="146.71,-108.30 150.44,-107.76 153.97,-106.42 157.30,-104.26 160.43,-101.29"/>
+    </edge>
+    <edge id=":ring_W_0" function="internal">
+        <lane id=":ring_W_0_0" index="0" speed="7.11" length="9.71" width="3.25" shape="131.23,-85.83 130.03,-87.97 128.30,-89.30 126.06,-89.84 123.31,-89.58"/>
+    </edge>
+    <edge id=":ring_W_1" function="internal">
+        <lane id=":ring_W_1_0" index="0" speed="8.33" length="18.65" width="3.50" shape="131.23,-85.83 129.86,-91.02 129.69,-95.99 130.73,-100.74 132.97,-105.28"/>
+        <lane id=":ring_W_1_1" index="1" speed="8.33" length="18.65" width="3.50" shape="134.51,-87.05 133.35,-91.43 133.19,-95.61 134.05,-99.60 135.91,-103.39"/>
+    </edge>
+    <edge id=":ring_W_3" function="internal">
+        <lane id=":ring_W_3_0" index="0" speed="9.46" length="12.79" width="3.50" shape="122.68,-98.79 125.49,-99.00 128.15,-100.15 130.64,-102.25 132.97,-105.28"/>
+        <lane id=":ring_W_3_1" index="1" speed="10.67" length="16.47" width="3.50" shape="122.39,-95.55 126.25,-95.77 129.79,-97.15 133.01,-99.70 135.91,-103.39"/>
+    </edge>
+
+    <edge id="in_E" from="far_E" to="ring_E" priority="1" shape="232.32,-73.96 183.58,-82.56 177.67,-83.60 174.41,-85.29">
+        <lane id="in_E_0" index="0" speed="13.89" length="55.49" width="3.25" shape="231.47,-69.16 182.73,-77.76 176.83,-78.80" changeLeft="emergency authority"/>
+        <lane id="in_E_1" index="1" speed="13.89" length="55.49" width="3.25" shape="232.04,-72.36 183.30,-80.96 177.39,-82.00" changeRight="emergency authority"/>
+    </edge>
+    <edge id="in_N" from="far_N" to="ring_N" priority="1" shape="133.96,-7.68 142.56,-56.42 143.60,-62.33 145.29,-65.59">
+        <lane id="in_N_0" index="0" speed="13.89" length="57.50" width="3.25" shape="129.16,-8.53 137.76,-57.27 138.93,-63.91 139.74,-65.47" changeLeft="emergency authority"/>
+        <lane id="in_N_1" index="1" speed="13.89" length="57.50" width="3.25" shape="132.36,-7.96 140.96,-56.70 142.04,-62.86 142.62,-63.98" changeRight="emergency authority"/>
+    </edge>
+    <edge id="in_S" from="far_S" to="ring_S" priority="1" shape="166.04,-172.32 157.44,-123.58 156.40,-117.67 154.71,-114.41">
+        <lane id="in_S_0" index="0" speed="13.89" length="57.50" width="3.25" shape="170.84,-171.47 162.24,-122.73 161.07,-116.09 160.26,-114.53" changeLeft="emergency authority"/>
+        <lane id="in_S_1" index="1" speed="13.89" length="57.50" width="3.25" shape="167.64,-172.04 159.04,-123.30 157.96,-117.14 157.38,-116.02" changeRight="emergency authority"/>
+    </edge>
+    <edge id="in_W" from="far_W" to="ring_W" priority="1" shape="66.96,-98.77 116.27,-94.46 122.25,-93.93 125.64,-92.53">
+        <lane id="in_W_0" index="0" speed="13.89" length="55.51" width="3.25" shape="67.38,-103.63 116.70,-99.32 122.68,-98.79" changeLeft="emergency authority"/>
+        <lane id="in_W_1" index="1" speed="13.89" length="55.51" width="3.25" shape="67.10,-100.39 116.41,-96.08 122.39,-95.55" changeRight="emergency authority"/>
+    </edge>
+    <edge id="out_E" from="ring_E" to="far_E" priority="1" shape="174.55,-86.08 178.19,-86.55 184.10,-85.51 232.85,-76.92">
+        <lane id="out_E_0" index="0" speed="13.89" length="57.01" width="3.25" shape="176.98,-88.03 178.23,-88.19 184.38,-87.11 233.13,-78.52"/>
+    </edge>
+    <edge id="out_N" from="ring_N" to="far_N" priority="1" shape="146.08,-65.45 146.55,-61.81 145.51,-55.90 136.92,-7.15">
+        <lane id="out_N_0" index="0" speed="13.89" length="56.80" width="3.25" shape="148.06,-62.82 148.19,-61.77 147.11,-55.62 138.52,-6.87"/>
+    </edge>
+    <edge id="out_S" from="ring_S" to="far_S" priority="1" shape="153.92,-114.55 153.45,-118.19 154.49,-124.10 163.08,-172.85">
+        <lane id="out_S_0" index="0" speed="13.89" length="56.80" width="3.25" shape="151.94,-117.19 151.81,-118.23 152.89,-124.38 161.48,-173.13"/>
+    </edge>
+    <edge id="out_W" from="ring_W" to="far_W" priority="1" shape="125.57,-91.74 121.98,-90.95 116.01,-91.47 66.69,-95.78">
+        <lane id="out_W_0" index="0" speed="13.89" length="57.00" width="3.25" shape="123.31,-89.58 122.09,-89.31 115.87,-89.85 66.55,-94.16"/>
+    </edge>
+    <edge id="ring_EN" from="ring_E" to="ring_N" priority="2" spreadType="center" shape="168.57,-86.73 168.55,-84.15 168.17,-81.53 167.39,-78.92 166.15,-76.45 164.45,-74.23 162.33,-72.39 159.88,-71.03 157.21,-70.19 154.46,-69.87 151.75,-70.03 149.15,-70.57 146.73,-71.43">
+        <lane id="ring_EN_0" index="0" speed="8.33" length="11.68" width="3.50" shape="165.11,-72.49 163.34,-70.95 160.57,-69.41 157.58,-68.47 154.51,-68.11 153.21,-68.19"/>
+        <lane id="ring_EN_1" index="1" speed="8.33" length="11.68" width="3.50" shape="162.82,-75.13 161.32,-73.83 159.19,-72.65 156.84,-71.91 154.41,-71.63 153.42,-71.68"/>
+    </edge>
+    <edge id="ring_NW" from="ring_N" to="ring_W" priority="2" spreadType="center" shape="146.73,-71.43 144.61,-72.46 142.67,-73.66 140.90,-75.00 139.29,-76.45 137.83,-78.00 136.51,-79.65 135.32,-81.38 134.27,-83.21 133.35,-85.15 132.59,-87.19 131.99,-89.34 131.58,-91.61">
+        <lane id="ring_NW_0" index="0" speed="8.33" length="10.54" width="3.50" shape="137.03,-76.30 136.51,-76.85 135.10,-78.61 133.84,-80.45 132.72,-82.40 131.74,-84.47 131.23,-85.83"/>
+        <lane id="ring_NW_1" index="1" speed="8.33" length="10.54" width="3.50" shape="139.58,-78.70 139.15,-79.15 137.92,-80.69 136.80,-82.31 135.82,-84.02 134.96,-85.83 134.51,-87.05"/>
+    </edge>
+    <edge id="ring_SE" from="ring_S" to="ring_E" priority="2" spreadType="center" shape="153.27,-108.57 155.51,-107.47 157.55,-106.18 159.40,-104.75 161.07,-103.19 162.57,-101.52 163.93,-99.75 165.13,-97.87 166.18,-95.89 167.07,-93.78 167.79,-91.56 168.30,-89.20 168.57,-86.73">
+        <lane id="ring_SE_0" index="0" speed="8.33" length="12.30" width="3.50" shape="163.03,-103.63 163.92,-102.64 165.36,-100.76 166.64,-98.75 167.76,-96.64 168.71,-94.39 169.36,-92.38"/>
+        <lane id="ring_SE_1" index="1" speed="8.33" length="12.30" width="3.50" shape="160.43,-101.29 161.22,-100.40 162.50,-98.74 163.62,-96.99 164.60,-95.14 165.43,-93.17 166.04,-91.30"/>
+    </edge>
+    <edge id="ring_WS" from="ring_W" to="ring_S" priority="2" spreadType="center" shape="131.58,-91.61 131.40,-94.27 131.57,-97.01 132.17,-99.78 133.24,-102.47 134.83,-104.95 136.92,-107.05 139.41,-108.65 142.19,-109.67 145.08,-110.11 147.96,-110.01 150.71,-109.47 153.27,-108.57">
+        <lane id="ring_WS_0" index="0" speed="8.33" length="14.22" width="3.50" shape="132.97,-105.28 133.46,-106.05 135.81,-108.42 138.63,-110.23 141.75,-111.37 144.98,-111.86 146.83,-111.80"/>
+        <lane id="ring_WS_1" index="1" speed="8.33" length="14.22" width="3.50" shape="135.91,-103.39 136.20,-103.85 138.03,-105.68 140.19,-107.07 142.63,-107.97 145.18,-108.36 146.71,-108.30"/>
+    </edge>
+
+    <junction id="far_E" type="dead_end" x="232.58" y="-75.44" incLanes="out_E_0" intLanes="" shape="232.32,-73.96 231.19,-67.56 232.84,-76.92"/>
+    <junction id="far_N" type="dead_end" x="135.44" y="-7.42" incLanes="out_N_0" intLanes="" shape="133.96,-7.68 127.56,-8.81 136.92,-7.16"/>
+    <junction id="far_S" type="dead_end" x="164.56" y="-172.58" incLanes="out_S_0" intLanes="" shape="166.04,-172.32 172.44,-171.19 163.08,-172.84"/>
+    <junction id="far_W" type="dead_end" x="66.83" y="-97.28" incLanes="out_W_0" intLanes="" shape="66.96,-98.77 66.42,-92.54 66.70,-95.78"/>
+    <junction id="ring_E" type="priority" x="168.57" y="-86.73" incLanes="in_E_0 in_E_1 ring_SE_0 ring_SE_1" intLanes=":ring_E_0_0 :ring_E_0_1 :ring_E_2_0 :ring_E_3_0 :ring_E_3_1" shape="174.80,-77.77 177.80,-83.58 177.18,-86.42 176.77,-89.64 174.93,-89.60 174.14,-89.75 173.42,-90.00 172.78,-90.37 172.22,-90.84 171.74,-91.42 171.35,-92.12 171.03,-92.92 163.93,-92.12 164.59,-89.82 165.02,-87.65 165.22,-85.63 165.20,-83.74 164.94,-82.00 164.47,-80.40 163.76,-78.94 162.83,-77.63 161.67,-76.45 169.79,-75.90 170.65,-77.22 171.14,-77.68 171.66,-78.02 172.21,-78.22 172.81,-78.30 173.44,-78.25 174.10,-78.07">
+        <request index="0" response="01000" foes="01000" cont="0"/>
+        <request index="1" response="11000" foes="11000" cont="0"/>
+        <request index="2" response="00000" foes="00000" cont="0"/>
+        <request index="3" response="00000" foes="00011" cont="0"/>
+        <request index="4" response="00000" foes="00010" cont="0"/>
+    </junction>
+    <junction id="ring_N" type="priority" x="146.73" y="-71.43" incLanes="ring_EN_0 ring_EN_1 in_N_0 in_N_1" intLanes=":ring_N_0_0 :ring_N_1_0 :ring_N_1_1 :ring_N_3_0 :ring_N_3_1" shape="146.45,-62.61 149.67,-63.03 149.68,-64.46 149.84,-65.03 150.12,-65.50 150.50,-65.88 150.99,-66.17 151.59,-66.35 152.29,-66.45 153.11,-66.44 155.49,-73.51 152.08,-73.52 150.41,-73.82 148.76,-74.33 147.13,-75.04 145.53,-75.95 143.95,-77.06 142.39,-78.38 140.85,-79.90 137.56,-73.30 138.63,-72.02 138.97,-71.31 139.19,-70.57 139.27,-69.78 139.22,-68.95 139.04,-68.08 138.73,-67.17 138.30,-66.22 144.07,-63.23 144.82,-64.43 145.15,-64.74 145.45,-64.86 145.71,-64.79 145.94,-64.53 146.14,-64.08 146.31,-63.44">
+        <request index="0" response="00000" foes="00000" cont="0"/>
+        <request index="1" response="00000" foes="11000" cont="0"/>
+        <request index="2" response="00000" foes="10000" cont="0"/>
+        <request index="3" response="00010" foes="00010" cont="0"/>
+        <request index="4" response="00110" foes="00110" cont="0"/>
+    </junction>
+    <junction id="ring_S" type="priority" x="153.27" y="-108.57" incLanes="in_S_0 in_S_1 ring_WS_0 ring_WS_1" intLanes=":ring_S_0_0 :ring_S_0_1 :ring_S_2_0 :ring_S_3_0 :ring_S_3_1" shape="159.12,-100.12 162.44,-106.70 161.38,-108.01 161.04,-108.72 160.83,-109.47 160.75,-110.25 160.79,-111.08 160.97,-111.94 161.27,-112.84 161.70,-113.78 155.93,-116.77 155.18,-115.57 154.85,-115.26 154.55,-115.14 154.29,-115.21 154.06,-115.47 153.86,-115.92 153.69,-116.56 153.55,-117.39 150.33,-116.98 150.32,-115.58 150.15,-115.01 149.88,-114.54 149.50,-114.16 149.01,-113.87 148.41,-113.67 147.70,-113.56 146.89,-113.55 144.53,-106.49 147.95,-106.58 149.62,-106.31 151.27,-105.82 152.89,-105.11 154.49,-104.18 156.06,-103.05 157.60,-101.69">
+        <request index="0" response="01000" foes="01000" cont="0"/>
+        <request index="1" response="11000" foes="11000" cont="0"/>
+        <request index="2" response="00000" foes="00000" cont="0"/>
+        <request index="3" response="00000" foes="00011" cont="0"/>
+        <request index="4" response="00000" foes="00010" cont="0"/>
+    </junction>
+    <junction id="ring_W" type="priority" x="131.58" y="-91.61" incLanes="ring_NW_0 ring_NW_1 in_W_0 in_W_1" intLanes=":ring_W_0_0 :ring_W_1_0 :ring_W_1_1 :ring_W_3_0 :ring_W_3_1" shape="129.59,-85.22 136.59,-86.49 135.80,-88.38 135.23,-90.22 134.89,-92.03 134.76,-93.83 134.85,-95.60 135.16,-97.35 135.68,-99.07 136.43,-100.77 137.38,-102.45 129.40,-102.29 128.66,-100.91 128.22,-100.40 127.73,-100.02 127.20,-99.77 126.62,-99.63 126.00,-99.63 125.32,-99.75 124.61,-99.99 122.12,-93.94 122.96,-91.17 123.66,-87.99 125.51,-88.20 126.33,-88.13 127.06,-87.93 127.72,-87.63 128.31,-87.20 128.81,-86.66 129.24,-85.99">
+        <request index="0" response="00000" foes="00000" cont="0"/>
+        <request index="1" response="00000" foes="11000" cont="0"/>
+        <request index="2" response="00000" foes="10000" cont="0"/>
+        <request index="3" response="00010" foes="00010" cont="0"/>
+        <request index="4" response="00110" foes="00110" cont="0"/>
+    </junction>
+
+    <connection from="in_E" to="ring_EN" fromLane="0" toLane="0" via=":ring_E_0_0" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_E" to="ring_EN" fromLane="1" toLane="1" via=":ring_E_0_1" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_N" to="ring_NW" fromLane="0" toLane="0" via=":ring_N_3_0" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_N" to="ring_NW" fromLane="1" toLane="1" via=":ring_N_3_1" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_S" to="ring_SE" fromLane="0" toLane="0" via=":ring_S_0_0" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_S" to="ring_SE" fromLane="1" toLane="1" via=":ring_S_0_1" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_W" to="ring_WS" fromLane="0" toLane="0" via=":ring_W_3_0" dir="r" state="m" visibility="9.00"/>
+    <connection from="in_W" to="ring_WS" fromLane="1" toLane="1" via=":ring_W_3_1" dir="r" state="m" visibility="9.00"/>
+    <connection from="ring_EN" to="out_N" fromLane="0" toLane="0" via=":ring_N_0_0" dir="r" state="M"/>
+    <connection from="ring_EN" to="ring_NW" fromLane="0" toLane="0" via=":ring_N_1_0" dir="s" state="M"/>
+    <connection from="ring_EN" to="ring_NW" fromLane="1" toLane="1" via=":ring_N_1_1" dir="s" state="M"/>
+    <connection from="ring_NW" to="out_W" fromLane="0" toLane="0" via=":ring_W_0_0" dir="r" state="M"/>
+    <connection from="ring_NW" to="ring_WS" fromLane="0" toLane="0" via=":ring_W_1_0" dir="s" state="M"/>
+    <connection from="ring_NW" to="ring_WS" fromLane="1" toLane="1" via=":ring_W_1_1" dir="s" state="M"/>
+    <connection from="ring_SE" to="out_E" fromLane="0" toLane="0" via=":ring_E_2_0" dir="r" state="M"/>
+    <connection from="ring_SE" to="ring_EN" fromLane="0" toLane="0" via=":ring_E_3_0" dir="s" state="M"/>
+    <connection from="ring_SE" to="ring_EN" fromLane="1" toLane="1" via=":ring_E_3_1" dir="s" state="M"/>
+    <connection from="ring_WS" to="out_S" fromLane="0" toLane="0" via=":ring_S_2_0" dir="r" state="M"/>
+    <connection from="ring_WS" to="ring_SE" fromLane="0" toLane="0" via=":ring_S_3_0" dir="s" state="M"/>
+    <connection from="ring_WS" to="ring_SE" fromLane="1" toLane="1" via=":ring_S_3_1" dir="s" state="M"/>
+
+    <connection from=":ring_E_0" to="ring_EN" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_E_0" to="ring_EN" fromLane="1" toLane="1" dir="r" state="M"/>
+    <connection from=":ring_E_2" to="out_E" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_E_3" to="ring_EN" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":ring_E_3" to="ring_EN" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":ring_N_0" to="out_N" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_N_1" to="ring_NW" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":ring_N_1" to="ring_NW" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":ring_N_3" to="ring_NW" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_N_3" to="ring_NW" fromLane="1" toLane="1" dir="r" state="M"/>
+    <connection from=":ring_S_0" to="ring_SE" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_S_0" to="ring_SE" fromLane="1" toLane="1" dir="r" state="M"/>
+    <connection from=":ring_S_2" to="out_S" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_S_3" to="ring_SE" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":ring_S_3" to="ring_SE" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":ring_W_0" to="out_W" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_W_1" to="ring_WS" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":ring_W_1" to="ring_WS" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":ring_W_3" to="ring_WS" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":ring_W_3" to="ring_WS" fromLane="1" toLane="1" dir="r" state="M"/>
+
+    <roundabout nodes="ring_E ring_N ring_S ring_W" edges="ring_EN ring_NW ring_SE ring_WS"/>
+
+</net>

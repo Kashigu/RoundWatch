@@ -77,7 +77,7 @@ def _adapter_from_map(spec: MapSpec) -> MapAdapter:
 
 
 # Legs and ring edges come from the map registry (roundwatch/simulation/maps.py).
-ADAPTERS: Dict[str, MapAdapter] = {name: _adapter_from_map(MAPS[name]) for name in ("roundabout_2lane", "town03")}
+ADAPTERS: Dict[str, MapAdapter] = {name: _adapter_from_map(spec) for name, spec in MAPS.items() if spec.legs}
 
 
 def get_adapter(name: str) -> MapAdapter:

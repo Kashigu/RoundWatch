@@ -1,0 +1,548 @@
+{
+  "scenario": "s101",
+  "map": "roundabout_oval",
+  "net_file": "../../../sumo/roundabout_oval/roundabout_oval.net.xml",
+  "legs": [
+    {
+      "name": "E",
+      "entry_edge": "in_E",
+      "exit_edge": "out_E"
+    },
+    {
+      "name": "N",
+      "entry_edge": "in_N",
+      "exit_edge": "out_N"
+    },
+    {
+      "name": "W",
+      "entry_edge": "in_W",
+      "exit_edge": "out_W"
+    },
+    {
+      "name": "S",
+      "entry_edge": "in_S",
+      "exit_edge": "out_S"
+    }
+  ],
+  "ring_edges": [
+    "ring_EN",
+    "ring_NW",
+    "ring_WS",
+    "ring_SE"
+  ],
+  "ring_junctions": [
+    "ring_E",
+    "ring_N",
+    "ring_S",
+    "ring_W"
+  ],
+  "outer_lane": 0,
+  "inner_lane": 1,
+  "sim_end_s": 295.26,
+  "vehicles": [
+    {
+      "vid": "v001",
+      "sumo_id": "v001_W_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "W",
+      "exit_leg": "S",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v002",
+      "sumo_id": "v002_W_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "W",
+      "exit_leg": "E",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v003",
+      "sumo_id": "v003_S_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "W",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v004",
+      "sumo_id": "v004_N_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v005",
+      "sumo_id": "v005_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v006",
+      "sumo_id": "v006_N_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v007",
+      "sumo_id": "v007_E_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v008",
+      "sumo_id": "v008_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v009",
+      "sumo_id": "v009_W_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "W",
+      "exit_leg": "S",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v010",
+      "sumo_id": "v010_N_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v011",
+      "sumo_id": "v011_W_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "W",
+      "exit_leg": "N",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v012",
+      "sumo_id": "v012_W_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "W",
+      "exit_leg": "S",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v013",
+      "sumo_id": "v013_N_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "E",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v014",
+      "sumo_id": "v014_W_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "W",
+      "exit_leg": "S",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v015",
+      "sumo_id": "v015_E_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "E",
+      "exit_leg": "W",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v016",
+      "sumo_id": "v016_S_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "W",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v017",
+      "sumo_id": "v017_W_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "W",
+      "exit_leg": "E",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v018",
+      "sumo_id": "v018_E_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "W",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v019",
+      "sumo_id": "v019_S_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "S",
+      "exit_leg": "E",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v020",
+      "sumo_id": "v020_E_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "W",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v021",
+      "sumo_id": "v021_S_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "S",
+      "exit_leg": "E",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v022",
+      "sumo_id": "v022_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v023",
+      "sumo_id": "v023_E_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "E",
+      "exit_leg": "N",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v024",
+      "sumo_id": "v024_E_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v025",
+      "sumo_id": "v025_W_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "W",
+      "exit_leg": "N",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v026",
+      "sumo_id": "v026_N_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v027",
+      "sumo_id": "v027_S_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "S",
+      "exit_leg": "E",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v028",
+      "sumo_id": "v028_E_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "E",
+      "exit_leg": "N",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v029",
+      "sumo_id": "v029_E_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "W",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v030",
+      "sumo_id": "v030_N_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v031",
+      "sumo_id": "v031_S_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v032",
+      "sumo_id": "v032_N_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v033",
+      "sumo_id": "v033_W_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "W",
+      "exit_leg": "E",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v034",
+      "sumo_id": "v034_S_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v035",
+      "sumo_id": "v035_E_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "W",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v036",
+      "sumo_id": "v036_E_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v037",
+      "sumo_id": "v037_N_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "E",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v038",
+      "sumo_id": "v038_E_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "E",
+      "exit_leg": "N",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v039",
+      "sumo_id": "v039_E_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "E",
+      "exit_leg": "N",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v040",
+      "sumo_id": "v040_W_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "W",
+      "exit_leg": "N",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v041",
+      "sumo_id": "v041_S_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "W",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v042",
+      "sumo_id": "v042_W_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "W",
+      "exit_leg": "S",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v043",
+      "sumo_id": "v043_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v044",
+      "sumo_id": "v044_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v045",
+      "sumo_id": "v045_S_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v046",
+      "sumo_id": "v046_S_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v047",
+      "sumo_id": "v047_W_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "W",
+      "exit_leg": "E",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v048",
+      "sumo_id": "v048_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v049",
+      "sumo_id": "v049_E_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "E",
+      "exit_leg": "N",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v050",
+      "sumo_id": "v050_E_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v051",
+      "sumo_id": "v051_S_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "S",
+      "exit_leg": "E",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v052",
+      "sumo_id": "v052_S_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "W",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v053",
+      "sumo_id": "v053_E_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v054",
+      "sumo_id": "v054_E_exit3_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "E",
+      "exit_leg": "S",
+      "exit_number": 3,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v055",
+      "sumo_id": "v055_W_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "W",
+      "exit_leg": "E",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v056",
+      "sumo_id": "v056_S_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v057",
+      "sumo_id": "v057_N_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v058",
+      "sumo_id": "v058_S_exit2_COMPLIANT_EXIT2PLUS",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "COMPLIANT_EXIT2PLUS"
+    },
+    {
+      "vid": "v059",
+      "sumo_id": "v059_N_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "N",
+      "exit_leg": "S",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v060",
+      "sumo_id": "v060_W_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "W",
+      "exit_leg": "N",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v061",
+      "sumo_id": "v061_N_exit1_COMPLIANT_EXIT1",
+      "entry_leg": "N",
+      "exit_leg": "W",
+      "exit_number": 1,
+      "intended_label": "COMPLIANT_EXIT1"
+    },
+    {
+      "vid": "v062",
+      "sumo_id": "v062_S_exit3_INF_OUTER_MISUSE",
+      "entry_leg": "S",
+      "exit_leg": "W",
+      "exit_number": 3,
+      "intended_label": "INF_OUTER_MISUSE"
+    },
+    {
+      "vid": "v063",
+      "sumo_id": "v063_S_exit2_INF_OUTER_MISUSE",
+      "entry_leg": "S",
+      "exit_leg": "N",
+      "exit_number": 2,
+      "intended_label": "INF_OUTER_MISUSE"
+    }
+  ]
+}

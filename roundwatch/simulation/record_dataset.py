@@ -55,7 +55,7 @@ from roundwatch.simulation.conditions import make_weather, needs_headlights, wea
 from roundwatch.simulation.maps import MAPS, dress_world, get_map, load_carla_world  # noqa: E402
 
 # Maps whose random demand --route-seed can generate (tools/build_roundabout_2lane.py)
-ROUTE_GENERATOR_MAPS = {"roundabout_2lane"}
+ROUTE_GENERATOR_MAPS = {"roundabout_2lane", "roundabout_oval"}  # the builder's designs
 
 
 VEHICLE_TAGS = (14, 15, 16, 18, 19)  # Car, Truck, Bus, Motorcycle, Bicycle
@@ -233,9 +233,11 @@ def main() -> int:
         import build_roundabout_2lane as builder
 
         folder = Path(spec.sumo_cfg).parent
-        routes = builder.write_routes(seed=args.route_seed, path=folder / f"_gen_seed{args.route_seed}.rou.xml")
+        design = builder.DESIGNS[args.map]
+        routes = builder.write_routes(seed=args.route_seed, path=folder / f"_gen_seed{args.route_seed}.rou.xml",
+                                      design=design)
         sumo_cfg = str(builder.write_sumocfg(routes=routes.name, path=folder / f"_gen_seed{args.route_seed}.sumocfg",
-                                             seed=args.route_seed))
+                                             seed=args.route_seed, design=design))
     sumo_sim = SumoSimulation(cfg_file=os.path.abspath(sumo_cfg), step_length=dt,
                               host=None, port=None, sumo_gui=False, client_order=1)
     BridgeHelper.blueprint_library = world.get_blueprint_library()
