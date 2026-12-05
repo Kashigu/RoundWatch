@@ -2,12 +2,12 @@
   "scenario": "s101",
   "map": "town03",
   "vehicles": 63,
-  "agreement": 0.968,
+  "agreement": 0.794,
   "realized_counts": {
     "COMPLIANT_EXIT1": 21,
-    "COMPLIANT_EXIT2PLUS": 19,
+    "COMPLIANT_EXIT2PLUS": 8,
     "INF_OUTER_MISUSE": 22,
-    "INF_DIRECT_CUTOFF": 1,
+    "INF_DIRECT_CUTOFF": 12,
     "UNDETERMINED": 0
   },
   "confusion": [
@@ -19,12 +19,12 @@
     {
       "intended": "COMPLIANT_EXIT2PLUS",
       "realized": "COMPLIANT_EXIT2PLUS",
-      "count": 19
+      "count": 8
     },
     {
       "intended": "COMPLIANT_EXIT2PLUS",
       "realized": "INF_DIRECT_CUTOFF",
-      "count": 1
+      "count": 12
     },
     {
       "intended": "COMPLIANT_EXIT2PLUS",
@@ -63,7 +63,7 @@
       "exit_leg": "R28",
       "exit_number": 3,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v004",
@@ -90,7 +90,7 @@
       "exit_leg": "R28",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v007",
@@ -126,7 +126,7 @@
       "exit_leg": "R28",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v011",
@@ -198,7 +198,7 @@
       "exit_leg": "R8",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v019",
@@ -216,7 +216,7 @@
       "exit_leg": "R8",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v021",
@@ -252,7 +252,7 @@
       "exit_leg": "R28",
       "exit_number": 3,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v025",
@@ -270,7 +270,7 @@
       "exit_leg": "R28",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v027",
@@ -360,7 +360,7 @@
       "exit_leg": "R28",
       "exit_number": 3,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v037",
@@ -450,7 +450,7 @@
       "exit_leg": "R28",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v047",
@@ -522,7 +522,7 @@
       "exit_leg": "R28",
       "exit_number": 3,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v055",
@@ -558,7 +558,7 @@
       "exit_leg": "R28",
       "exit_number": 2,
       "intended_label": "COMPLIANT_EXIT2PLUS",
-      "realized_label": "COMPLIANT_EXIT2PLUS"
+      "realized_label": "INF_DIRECT_CUTOFF"
     },
     {
       "vid": "v059",

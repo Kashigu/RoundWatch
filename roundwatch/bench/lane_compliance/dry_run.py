@@ -19,7 +19,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Sequence
 
-from roundwatch.bench.lane_compliance.labels import REALIZED_LABELS, realized_label
+from roundwatch.bench.lane_compliance.labels import REALIZED_LABELS, junction_lane_table, realized_label
 from roundwatch.bench.lane_compliance.scenario import load_scenario
 from roundwatch.bench.lane_compliance.sumo_maps import (
     _sumolib,
@@ -62,6 +62,7 @@ def dry_run(scenario_name: str, map_name: str) -> dict:
     samples = simulate_lanes(cfg)
 
     legs = {leg.name: i for i, leg in enumerate(adapter.legs)}
+    junction_lanes = junction_lane_table(map_name)
     rows = []
     for meta in compiled["vehicles"]:
         edges = route_edges(adapter, legs[meta["entry_leg"]], meta["exit_number"])
@@ -69,7 +70,7 @@ def dry_run(scenario_name: str, map_name: str) -> dict:
             samples.get(meta["sumo_id"], []), meta["exit_number"], adapter.ring_edges,
             entry_edge=edges[0], exit_edge=edges[-1],
             outer_lane=adapter.outer_lane, inner_lane=adapter.inner_lane,
-            ring_junctions=compiled["ring_junctions"],
+            ring_junctions=compiled["ring_junctions"], junction_lanes=junction_lanes,
         )
         rows.append({**meta, "realized_label": label})
 

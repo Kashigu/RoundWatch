@@ -5,12 +5,12 @@
   "weather": "ClearNoon",
   "vehicles_scored": 63,
   "vehicles_excluded": 0,
-  "recorded_vs_dry_run_agreement": 0.937,
+  "recorded_vs_dry_run_agreement": 0.889,
   "true_label_counts": {
     "COMPLIANT_EXIT1": 21,
-    "INF_DIRECT_CUTOFF": 5,
-    "COMPLIANT_EXIT2PLUS": 15,
-    "INF_OUTER_MISUSE": 22
+    "INF_DIRECT_CUTOFF": 19,
+    "INF_OUTER_MISUSE": 22,
+    "COMPLIANT_EXIT2PLUS": 1
   },
   "setups": {
     "A (true positions)": {
@@ -18,16 +18,16 @@
         "vehicles": 63,
         "judged": 63,
         "coverage": 1.0,
-        "accuracy": 0.635,
-        "accuracy_when_judged": 0.635,
+        "accuracy": 0.413,
+        "accuracy_when_judged": 0.413,
         "violation": {
-          "violators": 27,
+          "violators": 41,
           "flagged": 23,
           "precision": 0.652,
-          "recall": 0.556,
+          "recall": 0.366,
           "false_accusations": 8,
           "false_accusations_from_ghost_tracks": 0,
-          "false_accusation_rate": 0.222
+          "false_accusation_rate": 0.364
         },
         "per_class": {
           "COMPLIANT_EXIT1": {
@@ -36,8 +36,8 @@
             "recall": 0.619
           },
           "COMPLIANT_EXIT2PLUS": {
-            "support": 15,
-            "precision": 0.556,
+            "support": 1,
+            "precision": 0.037,
             "recall": 1.0
           },
           "INF_OUTER_MISUSE": {
@@ -46,7 +46,7 @@
             "recall": 0.545
           },
           "INF_DIRECT_CUTOFF": {
-            "support": 5,
+            "support": 19,
             "precision": null,
             "recall": 0.0
           }
@@ -57,7 +57,7 @@
             "INF_OUTER_MISUSE": 8
           },
           "COMPLIANT_EXIT2PLUS": {
-            "COMPLIANT_EXIT2PLUS": 15
+            "COMPLIANT_EXIT2PLUS": 1
           },
           "INF_OUTER_MISUSE": {
             "INF_OUTER_MISUSE": 12,
@@ -65,7 +65,7 @@
           },
           "INF_DIRECT_CUTOFF": {
             "INF_OUTER_MISUSE": 3,
-            "COMPLIANT_EXIT2PLUS": 2
+            "COMPLIANT_EXIT2PLUS": 16
           }
         }
       },
@@ -91,7 +91,7 @@
         },
         {
           "sumo_id": "v003_R28_exit3_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 3,
@@ -118,7 +118,7 @@
         },
         {
           "sumo_id": "v006_R30_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -154,7 +154,7 @@
         },
         {
           "sumo_id": "v010_R30_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -226,7 +226,7 @@
         },
         {
           "sumo_id": "v018_R28_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -244,7 +244,7 @@
         },
         {
           "sumo_id": "v020_R28_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -280,7 +280,7 @@
         },
         {
           "sumo_id": "v024_R28_exit3_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 3,
@@ -298,7 +298,7 @@
         },
         {
           "sumo_id": "v026_R30_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -325,7 +325,7 @@
         },
         {
           "sumo_id": "v029_R28_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -379,7 +379,7 @@
         },
         {
           "sumo_id": "v035_R28_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -388,7 +388,7 @@
         },
         {
           "sumo_id": "v036_R28_exit3_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 3,
@@ -424,7 +424,7 @@
         },
         {
           "sumo_id": "v040_R8_exit3_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 3,
@@ -478,7 +478,7 @@
         },
         {
           "sumo_id": "v046_R30_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,
@@ -550,7 +550,7 @@
         },
         {
           "sumo_id": "v054_R28_exit3_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 3,
@@ -586,7 +586,7 @@
         },
         {
           "sumo_id": "v058_R30_exit2_COMPLIANT_EXIT2PLUS",
-          "true": "COMPLIANT_EXIT2PLUS",
+          "true": "INF_DIRECT_CUTOFF",
           "pred": "COMPLIANT_EXIT2PLUS",
           "rule_label": "COMPLIANT_EXIT_2PLUS",
           "exit_number": 2,

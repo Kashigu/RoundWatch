@@ -102,6 +102,23 @@ def test_lane_change_inside_ring_junction_counts():
     assert label(samples, 2) == INF_DIRECT_CUTOFF  # without junction knowledge it looks late
 
 
+def test_town03_single_lane_junction_connections_keep_their_ring_lane():
+    # Logged for v006 (R30 -> 2nd exit R28) in the s101 Town03 recording: it stays in the inner
+    # ring lane (index 1) and leaves from it. The junction connections :1205_3 and :1082_6 have
+    # one lane, so SUMO reports index 0 ("outer") there; read raw, the car looked compliant.
+    from roundwatch.bench.lane_compliance.labels import junction_lane_table
+    from roundwatch.simulation.maps import get_map
+
+    spec = get_map("town03")
+    table = junction_lane_table("town03")
+    assert table[":1205_3_0"] == 1 and table[":1082_6_0"] == 1  # inner ring lane
+    assert table[":1736_0_1"] is None                            # entry connection, not the ring yet
+    samples = [("30", 1), (":1736_0", 1), ("-10", 1), (":1205_3", 0), (":1082_6", 0), (":1682_2", 1), ("-28", 1)]
+    kw = dict(entry_edge="30", exit_edge="-28", ring_junctions=("1205", "1082", "1736"))
+    assert realized_label(samples, 2, spec.ring_edges, **kw) == COMPLIANT_EXIT2PLUS  # the old, wrong answer
+    assert realized_label(samples, 2, spec.ring_edges, junction_lanes=table, **kw) == INF_DIRECT_CUTOFF
+
+
 def test_exit_one_at_entry_junction_uses_entry_lane():
     assert label([("in_E", 0), ("out_X", 0)], 1) == COMPLIANT_EXIT1
 

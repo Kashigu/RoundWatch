@@ -35,6 +35,7 @@ from roundwatch.bench.lane_compliance.labels import (
     INF_DIRECT_CUTOFF,
     INF_OUTER_MISUSE,
     UNDETERMINED,
+    junction_lane_table,
     realized_label,
 )
 from roundwatch.bench.lane_compliance.perceive import PerceptionConfig, parse_res, run_perception
@@ -169,6 +170,7 @@ def recorded_labels(rec: dict) -> Dict[str, dict]:
     """Realized label per vehicle from the lanes logged during the recording."""
     compiled = rec["compiled"]
     legs = {leg["name"]: leg for leg in compiled["legs"]}
+    junction_lanes = junction_lane_table(rec["map"])
     dry = {row["sumo_id"]: row["realized_label"] for row in rec["dry_run"]["vehicles_detail"]}
     out = {}
     for meta in compiled["vehicles"]:
@@ -177,7 +179,7 @@ def recorded_labels(rec: dict) -> Dict[str, dict]:
             rec["lanes"].get(sid, []), meta["exit_number"], compiled["ring_edges"],
             entry_edge=legs[meta["entry_leg"]]["entry_edge"], exit_edge=legs[meta["exit_leg"]]["exit_edge"],
             outer_lane=compiled["outer_lane"], inner_lane=compiled["inner_lane"],
-            ring_junctions=compiled.get("ring_junctions", ()),
+            ring_junctions=compiled.get("ring_junctions", ()), junction_lanes=junction_lanes,
         )
         out[sid] = {**meta, "realized_label": label, "dry_run_label": dry.get(sid)}
     return out
