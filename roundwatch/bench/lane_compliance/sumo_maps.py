@@ -1,7 +1,8 @@
 """Map adapters: translate a map-independent scenario into SUMO files for one map.
 
 Each adapter only knows the map's legs (entry and exit edge, in the direction of travel),
-its ring edges and which entry lane feeds which ring lane. Routes through the ring are found
+its ring edges and which entry lane feeds which ring lane; legs and ring edges are read from
+the map registry (roundwatch/simulation/maps.py). Routes through the ring are found
 with SUMO's own router (sumolib), so no ring path is written by hand.
 
 Compiled output (next to the scenario, so it is versioned with it):
@@ -28,6 +29,7 @@ from typing import Dict, List, Sequence, Tuple
 
 from roundwatch.bench.lane_compliance.scenario import Scenario, ScenarioVehicle, load_scenario, scenario_dir
 from roundwatch.paths import PROJECT_ROOT, configure_sumo_environment
+from roundwatch.simulation.maps import MAPS, MapSpec
 
 
 def _sumolib():
@@ -60,23 +62,22 @@ class MapAdapter:
         return len(self.legs)
 
 
-ADAPTERS: Dict[str, MapAdapter] = {
-    "roundabout_2lane": MapAdapter(
-        name="roundabout_2lane",
-        net_file=PROJECT_ROOT / "assets/sumo/roundabout_2lane/roundabout_2lane.net.xml",
-        legs=(Leg("E", "in_E", "out_E"), Leg("N", "in_N", "out_N"),
-              Leg("W", "in_W", "out_W"), Leg("S", "in_S", "out_S")),
-        ring_edges=("ring_EN", "ring_NW", "ring_WS", "ring_SE"),
-    ),
-    # Town03's roundabout has three usable legs (roads 28, 30 and 8, named after their
-    # OpenDRIVE road ids). Road 61 is a one-lane side entry whose "exit" is a slip road.
-    "town03": MapAdapter(
-        name="town03",
-        net_file=PROJECT_ROOT / "assets/sumo/Town03.net.xml",
-        legs=(Leg("R28", "28", "-28"), Leg("R30", "30", "-30"), Leg("R8", "-8", "8")),
-        ring_edges=("-10", "-11", "-13", "-14", "-35", "-36", "-37", "-9"),
-    ),
-}
+def _adapter_from_map(spec: MapSpec) -> MapAdapter:
+    # Scenarios use only roads that are both an entry and an exit: the leg index doubles as the
+    # exit count, and keeping Town03's entry-only road 61 out leaves the compiled benchmark
+    # scenarios (s101) exactly as they were recorded. Scenario legs a map lacks are spread over
+    # its legs (map_entry).
+    return MapAdapter(
+        name=spec.name,
+        net_file=PROJECT_ROOT / spec.sumo_net,
+        legs=tuple(Leg(leg.name, leg.entry_edge, leg.exit_edge) for leg in spec.legs
+                   if leg.is_entry and leg.is_exit),
+        ring_edges=spec.ring_edges,
+    )
+
+
+# Legs and ring edges come from the map registry (roundwatch/simulation/maps.py).
+ADAPTERS: Dict[str, MapAdapter] = {name: _adapter_from_map(MAPS[name]) for name in ("roundabout_2lane", "town03")}
 
 
 def get_adapter(name: str) -> MapAdapter:

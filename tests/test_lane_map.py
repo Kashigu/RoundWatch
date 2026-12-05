@@ -36,10 +36,43 @@ def test_roundabout_2lane_structure(two_lane):
 
 
 def test_town03_structure(town03):
-    assert len(town03.legs) == 3
+    # Four roads in the direction of travel; road 61 (west, 180 deg) is entry-only.
+    assert [leg.name for leg in town03.legs] == ["R28", "R61", "R30", "R8"]
+    assert [leg.name for leg in town03.exits] == ["R28", "R30", "R8"]
+    r61 = town03.leg_by_name("R61")
+    assert r61.is_entry and not r61.is_exit
+    assert abs((r61.angle_deg - 180.0 + 180.0) % 360.0 - 180.0) < 15.0
     assert town03.ring_lane_count == 2
     assert math.hypot(*town03.centre) < 1.0
     assert 16.0 < town03.island_radius < 19.0
+
+
+def test_town03_road_61_is_an_entry(town03):
+    lanes = [ln for ln in town03.lanes if ln.leg == "R61"]
+    assert lanes and all(ln.zone == "entry" for ln in lanes)
+    # Its outbound lane is not part of the roundabout: nothing in the ring leads to it.
+    assert not any(ln.lane_id.startswith("-61_") for ln in town03.lanes)
+
+
+def test_exit_numbers_count_exits_only(two_lane, town03):
+    assert [two_lane.exit_number("E", leg) for leg in ("N", "W", "S", "E")] == [1, 2, 3, 4]
+    # From R28 a car passes road 61 first: R30 is still its 1st exit.
+    assert [town03.exit_number("R28", leg) for leg in ("R30", "R8", "R28")] == [1, 2, 3]
+    assert [town03.exit_number("R61", leg) for leg in ("R30", "R8", "R28")] == [1, 2, 3]
+    assert [town03.exit_number("R30", leg) for leg in ("R8", "R28", "R30")] == [1, 2, 3]
+    with pytest.raises(ValueError):
+        town03.exit_number("R28", "R61")
+
+
+def test_lane_map_and_scenario_adapters_share_the_map_registry():
+    from roundwatch.bench.lane_compliance.sumo_maps import get_adapter
+    from roundwatch.simulation.maps import get_map
+
+    for name in ("town03", "roundabout_2lane"):
+        spec, adapter = get_map(name), get_adapter(name)
+        assert adapter.ring_edges == spec.ring_edges
+        # Scenarios use the roads that are both entry and exit, in the same order.
+        assert [leg.name for leg in adapter.legs] == [leg.name for leg in spec.legs if leg.is_entry and leg.is_exit]
 
 
 def test_ring_lanes_by_radius(two_lane):
@@ -83,5 +116,6 @@ def test_town03_junction_lane_takes_its_ring_lane_not_its_sumo_index(town03):
 def test_entry_lane_lines_are_solid_on_roundabout_2lane(two_lane):
     by_edge = {line.edge_id: line for line in two_lane.lines}
     for leg in two_lane.legs:
+        assert leg.is_entry and leg.is_exit
         assert by_edge[leg.entry_edge].solid
     assert not any(line.solid for line in two_lane.lines if line.edge_id.startswith("ring_"))

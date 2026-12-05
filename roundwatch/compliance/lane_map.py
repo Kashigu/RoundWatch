@@ -45,6 +45,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 
 from roundwatch.paths import configure_sumo_environment, project_file
+from roundwatch.simulation.maps import LegSpec, get_map
 
 Point2 = Tuple[float, float]
 
@@ -62,20 +63,19 @@ def _sumolib():
 
 
 @dataclass(frozen=True)
-class LegSpec:
-    """One leg of the roundabout: SUMO edge ids in the direction of travel."""
-
-    name: str
-    entry_edge: str
-    exit_edge: str
-
-
-@dataclass(frozen=True)
 class Leg:
     name: str
-    angle_deg: float        # direction of the leg seen from the ring centre (CARLA frame)
-    entry_edge: str
-    exit_edge: str
+    angle_deg: float          # direction of the leg seen from the ring centre (CARLA frame)
+    entry_edge: Optional[str]  # None: the ring cannot be entered from this road
+    exit_edge: Optional[str]   # None: the ring cannot be left onto this road (not counted as an exit)
+
+    @property
+    def is_entry(self) -> bool:
+        return self.entry_edge is not None
+
+    @property
+    def is_exit(self) -> bool:
+        return self.exit_edge is not None
 
 
 @dataclass(frozen=True)
@@ -193,6 +193,25 @@ class LaneMap:
     def leg_by_name(self, name: str) -> Leg:
         return next(leg for leg in self.legs if leg.name == name)
 
+    @property
+    def exits(self) -> Tuple[Leg, ...]:
+        """Legs the ring can be left onto, in the direction of travel."""
+        return tuple(leg for leg in self.legs if leg.is_exit)
+
+    def exit_number(self, entry_leg: str, exit_leg: str) -> int:
+        """Which exit ``exit_leg`` is for a vehicle that entered from ``entry_leg``: 1 = first exit.
+
+        Counts only roads that can be left onto, in the direction of travel, so passing an
+        entry-only road does not count. Leaving where it entered (a U-turn) is the last exit,
+        ``len(self.exits)``.
+        """
+        names = [leg.name for leg in self.legs]
+        start, end = names.index(entry_leg), names.index(exit_leg)
+        if not self.legs[end].is_exit:
+            raise ValueError(f"{self.name}: leg {exit_leg} is not an exit")
+        steps = (end - start) % len(names) or len(names)
+        return sum(self.legs[(start + k) % len(names)].is_exit for k in range(1, steps + 1))
+
 
 # --- building from a SUMO network --------------------------------------------------------------
 
@@ -273,10 +292,12 @@ def build_lane_map(name: str, net_file: str | Path, legs: Sequence[LegSpec], rin
         # A leg can be several edges: in networks converted from OpenDRIVE (Town03) short linking
         # edges sit between the leg's main edge and the ring. Take every edge on SUMO's shortest
         # path from the entry edge to the ring, and from the ring to the exit edge.
-        for edge_id in _path_to_ring(net, leg.entry_edge, ring_edges, towards_ring=True):
-            edge_role.setdefault(edge_id, ("entry", leg.name))
-        for edge_id in _path_to_ring(net, leg.exit_edge, ring_edges, towards_ring=False):
-            edge_role.setdefault(edge_id, ("exit", leg.name))
+        if leg.entry_edge:
+            for edge_id in _path_to_ring(net, leg.entry_edge, ring_edges, towards_ring=True):
+                edge_role.setdefault(edge_id, ("entry", leg.name))
+        if leg.exit_edge:
+            for edge_id in _path_to_ring(net, leg.exit_edge, ring_edges, towards_ring=False):
+                edge_role.setdefault(edge_id, ("exit", leg.name))
 
     def from_inside(lane) -> Tuple[int, int]:
         n = lane.getEdge().getLaneNumber()
@@ -348,11 +369,15 @@ def build_lane_map(name: str, net_file: str | Path, legs: Sequence[LegSpec], rin
     c = Point(centre)
     island_radius = min(c.distance(ln.polygon.exterior) for ln in inner) if inner else 0.0
 
-    # Legs: direction of the leg's axis (midway between the entry's end and the exit's start)
+    # Legs: direction of the leg's axis (midway between the entry's end and the exit's start;
+    # just the one that exists for an entry-only or exit-only road)
     leg_objs = []
     for leg in legs:
-        ends = [carla(lane.getShape())[-1] for lane in net.getEdge(leg.entry_edge).getLanes()]
-        ends += [carla(lane.getShape())[0] for lane in net.getEdge(leg.exit_edge).getLanes()]
+        ends = []
+        if leg.entry_edge:
+            ends += [carla(lane.getShape())[-1] for lane in net.getEdge(leg.entry_edge).getLanes()]
+        if leg.exit_edge:
+            ends += [carla(lane.getShape())[0] for lane in net.getEdge(leg.exit_edge).getLanes()]
         mx, my = np.mean(ends, axis=0)
         angle = math.degrees(math.atan2(my - centre[1], mx - centre[0])) % 360.0
         leg_objs.append(Leg(leg.name, round(float(angle), 1), leg.entry_edge, leg.exit_edge))
@@ -375,13 +400,7 @@ def build_lane_map(name: str, net_file: str | Path, legs: Sequence[LegSpec], rin
 
 @lru_cache(maxsize=None)
 def load_lane_map(map_name: str) -> LaneMap:
-    """Lane map of a registered map, built from its SUMO network (cached per process).
-
-    The roundabout's legs and ring edges currently come from the lane-compliance map adapters;
-    Phase 1.2 moves them into roundwatch.simulation.maps.MapSpec.
-    """
-    from roundwatch.bench.lane_compliance.sumo_maps import get_adapter
-
-    adapter = get_adapter(map_name)
-    legs = [LegSpec(leg.name, leg.entry_edge, leg.exit_edge) for leg in adapter.legs]
-    return build_lane_map(map_name, adapter.net_file, legs, adapter.ring_edges)
+    """Lane map of a registered map (roundwatch.simulation.maps), built from its SUMO network
+    and the legs and ring edges its MapSpec lists (cached per process)."""
+    spec = get_map(map_name)
+    return build_lane_map(map_name, spec.sumo_net, spec.legs, spec.ring_edges)
