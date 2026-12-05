@@ -26,6 +26,7 @@ YOLO_DATASET_DIR = WORK_DIR / "yolo_carla"          # exported YOLO training set
 MOCK_DIR = WORK_DIR / "mock"                        # MockRoundaboutGenerator output
 OUTPUT_DIR = WORK_DIR / "output"                    # pipeline results, AR video, infraction evidence
 RUNS_DIR = WORK_DIR / "runs"                        # Ultralytics validation output
+DEBUG_DIR = WORK_DIR / "debug"                      # debug images (lane map views, ...)
 
 
 def project_file(path: str | Path) -> Path:

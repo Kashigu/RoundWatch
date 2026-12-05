@@ -114,7 +114,7 @@ def test_lateral_offset_and_line_distance(two_lane):
 
 
 def test_every_lane_locates_to_itself_on_its_centreline(two_lane, town03):
-    for lane_map in (two_lane, town03):
+    for lane_map in (two_lane, town03, load_lane_map("roundabout_oval")):
         for lane in lane_map.lanes:
             if lane.is_connection or lane.centreline.length < 2.0:
                 continue
@@ -138,3 +138,71 @@ def test_entry_lane_lines_are_solid_on_roundabout_2lane(two_lane):
         assert leg.is_entry and leg.is_exit
         assert by_edge[leg.entry_edge].solid
     assert not any(line.solid for line in two_lane.lines if line.edge_id.startswith("ring_"))
+
+
+# --- known points on every map (work plan 1.4) -------------------------------------------------
+
+MAP_FACTS = {
+    # map: (legs in the direction of travel, exits, ring lanes, entry lanes per leg, exit lanes per leg)
+    "roundabout_2lane": (["E", "N", "W", "S"], ["E", "N", "W", "S"], 2, 2, 1),
+    "roundabout_oval": (["E", "N", "W", "S"], ["E", "N", "W", "S"], 2, 2, 1),
+    "town03": (["R28", "R61", "R30", "R8"], ["R28", "R30", "R8"], 2, None, None),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MAP_FACTS))
+def test_lane_and_leg_counts(name):
+    lm = load_lane_map(name)
+    legs, exits, ring_lanes, entry_lanes, exit_lanes = MAP_FACTS[name]
+    assert [leg.name for leg in lm.legs] == legs
+    assert [leg.name for leg in lm.exits] == exits
+    assert lm.ring_lane_count == ring_lanes
+    assert lm.angle_decreases  # right-hand traffic: clockwise in the CARLA frame
+    for leg in lm.legs:
+        entries = {ln.lane_id for ln in lm.lanes if ln.zone == "entry" and ln.leg == leg.name and ln.lane_id.startswith(f"{leg.entry_edge}_")}
+        exits_ = {ln.lane_id for ln in lm.lanes if ln.zone == "exit" and ln.leg == leg.name and ln.lane_id.startswith(f"{leg.exit_edge}_")}
+        assert bool(entries) == leg.is_entry and bool(exits_) == leg.is_exit
+        if entry_lanes is not None:
+            assert len(entries) == entry_lanes and len(exits_) == exit_lanes
+
+
+@pytest.mark.parametrize("name", sorted(MAP_FACTS))
+def test_known_points(name):
+    lm = load_lane_map(name)
+    assert lm.locate(*lm.centre).zone == "island"
+    assert lm.locate(lm.centre[0] + 300.0, lm.centre[1] + 300.0).zone == "outside"
+    # Each ring lane, halfway between neighbouring legs (no junction there), on its centreline
+    angles = [leg.angle_deg for leg in lm.legs]
+    for a, b in zip(angles, angles[1:] + angles[:1]):
+        mid = (a - ((a - b) % 360.0) / 2.0) % 360.0
+        for k in range(lm.ring_lane_count):
+            pos = lm.locate(*polar(lm, lm.ring_lane_radius(k, mid), mid))
+            assert (pos.zone, pos.lane_from_inside) == ("ring", k), (name, mid, k)
+    # Every leg's own lanes, away from the junction
+    for leg in lm.legs:
+        for zone, edge in (("entry", leg.entry_edge), ("exit", leg.exit_edge)):
+            if edge is None:
+                continue
+            for lane in (ln for ln in lm.lanes if ln.lane_id.startswith(f"{edge}_") and not ln.is_connection):
+                mid = lane.centreline.interpolate(0.5, normalized=True)
+                pos = lm.locate(mid.x, mid.y)
+                assert (pos.zone, pos.leg, pos.lane_from_inside) == (zone, leg.name, lane.lane_from_inside), lane.lane_id
+
+
+def test_ring_lane_radius_follows_the_ring(two_lane):
+    for a in (0.0, 45.0, 137.0, 300.0):
+        assert two_lane.ring_lane_radius(0, a) == pytest.approx(16.0, abs=0.2)
+        assert two_lane.ring_lane_radius(1, a) == pytest.approx(20.0, abs=0.2)
+    oval = load_lane_map("roundabout_oval")
+    # Ring centreline semi-axes 21.5 x 17 m, lanes 3.5 m: inner lane centre 19.75 / 15.25 m
+    assert oval.ring_lane_radius(0, -55.0) == pytest.approx(19.75, abs=0.4)
+    assert oval.ring_lane_radius(0, -145.0) == pytest.approx(15.25, abs=0.4)
+
+
+def test_town03_bypass_turn_does_not_hide_the_entry(town03):
+    # R8 -> R28 is a right turn that never enters the ring. Where it starts on top of the way into
+    # the ring, the car has not chosen yet: the point is R8's entry, not R28's exit.
+    bypass = [ln for ln in town03.lanes if ln.bypass]
+    assert bypass and all(ln.zone == "exit" and ln.leg == "R28" for ln in bypass)
+    pos = town03.locate(27.0, -9.0)
+    assert (pos.zone, pos.leg) == ("entry", "R8")

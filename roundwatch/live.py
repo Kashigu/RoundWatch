@@ -31,13 +31,12 @@ from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.constants import INVALID_ACTOR_ID
 from sumo_integration.sumo_simulation import SumoSimulation
 
-from roundwatch.compliance.geometry import RoundaboutGeometry
 from roundwatch.compliance.lane_rules import LaneRuleEngine
+from roundwatch.perception.camera import PinholeCamera
 from roundwatch.perception.detector import VehicleDetector
-from roundwatch.perception.homography import RoadwayHomography
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
 from roundwatch.simulation.camera_rig import CameraRig
-from roundwatch.simulation.maps import dress_world, get_map, load_carla_world, load_homographies
+from roundwatch.simulation.maps import dress_world, get_map, load_carla_world
 from roundwatch.visualization.ar_overlay import AROverlayEngine
 
 JUDGE_EVERY = 10  # frames between lane-rule verdicts per track (0.5 s at 20 FPS)
@@ -157,12 +156,10 @@ def run_live_watch(
         roi_center=spec.tracking_roi[0],
         roi_radius=spec.tracking_roi[1],
     )
-    geom = RoundaboutGeometry(**spec.geometry)  # AR overlay drawing only (moves to the lane map in Phase 1.4)
-    homography_south, homography_north = load_homographies(spec)
-
     rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
-    ar_engine_south = AROverlayEngine(geometry=geom, homography=homography_south)
-    ar_engine_north = AROverlayEngine(geometry=geom, homography=homography_north)
+    # AR corridors from the lane map, projected with each camera's pose ('L' toggles the lane-map layer)
+    ar_engine_south = AROverlayEngine(rules.lane_map, PinholeCamera.from_pose(spec.cam_south, 1280, 720, 90.0))
+    ar_engine_north = AROverlayEngine(rules.lane_map, PinholeCamera.from_pose(spec.cam_north, 1280, 720, 90.0))
 
     # Window setup: Side-by-side dual camera composite (2560x720 displayed scaled to 1600x450 or full window)
     window_name = "RoundWatch: Dual-Camera Live CARLA + SUMO Supervision (South & North Poles)"
@@ -179,8 +176,7 @@ def run_live_watch(
     def on_mouse(event: int, x: int, y: int, flags: int, param: Any) -> None:
         nonlocal selected_id
         if event == cv2.EVENT_LBUTTONDOWN:
-            vx = int(x * (2560.0 / 1600.0))
-            vy = int(y * (720.0 / 450.0))
+            vx, vy = x, y  # OpenCV already gives video pixels, whatever the window size
             clicked = None
             for trk in last_active_tracks:
                 tid = trk["id"]
@@ -203,7 +199,7 @@ def run_live_watch(
 
     cv2.setMouseCallback(window_name, on_mouse)
 
-    print("\n[Live Monitor] UNIFIED DUAL-CAMERA LIVE STREAM ACTIVE! Press 'q' or 'ESC' in window to stop.")
+    print("\n[Live Monitor] UNIFIED DUAL-CAMERA LIVE STREAM ACTIVE! Press 'q' or 'ESC' in window to stop, 'L' to show the lane map.")
 
     try:
         while True:
@@ -353,6 +349,9 @@ def run_live_watch(
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break
+            if key in (ord("l"), ord("L")):
+                for engine in (ar_engine_south, ar_engine_north):
+                    engine.show_lane_map = not engine.show_lane_map
 
             step += 1
             # Maintain 20 FPS real-time clock

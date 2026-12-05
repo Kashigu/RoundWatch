@@ -33,6 +33,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
 from shapely.geometry import Point
 
 from roundwatch.compliance.lane_map import LaneMap, LanePosition, load_lane_map
@@ -102,23 +103,10 @@ class LaneRuleEngine:
         return min(entries, key=lambda leg: abs((angle_deg - leg.angle_deg + 180.0) % 360.0 - 180.0)).name
 
     def _travelled_deg(self, entry_angle: float, angle: float) -> float:
-        """Degrees travelled around the ring from ``entry_angle`` to ``angle`` in the direction of
-        travel (legs are listed in that order; in the CARLA frame it is usually clockwise)."""
-        legs = self.lane_map.legs
-        decreasing = sum((a.angle_deg - b.angle_deg) % 360.0 for a, b in zip(legs, legs[1:] + legs[:1])) <= 360.0 + 1e-6
-        return (entry_angle - angle) % 360.0 if decreasing else (angle - entry_angle) % 360.0
+        return self.lane_map.travelled_deg(entry_angle, angle)
 
     def _previous_exit(self, entry: str, exit_: str) -> Optional[str]:
-        """The exit just before ``exit_`` for a car from ``entry``; None for the 1st exit."""
-        names = [leg.name for leg in self.lane_map.legs]
-        i, prev = names.index(entry), None
-        for k in range(1, len(names) + 1):
-            leg = self.lane_map.legs[(i + k) % len(names)]
-            if leg.name == exit_:
-                return prev
-            if leg.is_exit:
-                prev = leg.name
-        return prev
+        return self.lane_map.previous_exit(entry, exit_)
 
     def legs_and_exit_number(self, locs: Sequence[LanePosition]) -> Tuple[Optional[str], Optional[str], Optional[int]]:
         entry = next((p.leg for p in locs if p.zone == "entry"), None)
@@ -193,6 +181,60 @@ class LaneRuleEngine:
         return self._result(False, "INFRACTION_OUTER_MISUSE",
                             f"Art. 14.º-A n.º 2 Infraction: took exit {exit_number} in the outer lane "
                             f"before passing the previous exit ({prev_exit}).", 0.9, lanes, features)
+
+    def legal_path(self, entry: str, exit_: str, step_deg: float = 2.0, leg_m: float = 30.0,
+                   move_over_deg: float = 25.0) -> List[Point2]:
+        """Centreline of the legal way from ``entry`` to ``exit_`` (what the AR corridor shows):
+        the last ``leg_m`` of the entry lane, the ring, the first ``leg_m`` of the exit lane.
+        1st exit: outer lanes throughout. Exit 2+: the inner entry and ring lane, moving over to
+        the outer lane just after passing the previous exit."""
+        lm = self.lane_map
+        exit_number = lm.exit_number(entry, exit_)
+        inner_first = exit_number >= 2
+
+        def road_lane(zone: str, leg: str, want_inner: bool, at_end: bool):
+            cands = [ln for ln in lm.lanes if ln.zone == zone and ln.leg == leg and not ln.is_connection]
+            if not cands:
+                return None
+            # the edge touching the ring (legs can be chains of edges), then the wanted lane on it
+            def ring_side(ln):
+                p = ln.centreline.coords[-1 if at_end else 0]
+                return math.dist(p, lm.centre)
+            nearest = min(ring_side(ln) for ln in cands)
+            cands = [ln for ln in cands if ring_side(ln) < nearest + 1.0]
+            return min(cands, key=lambda ln: ln.lane_from_inside if want_inner else -ln.lane_from_inside)
+
+        def angle_of(p) -> float:
+            return math.degrees(math.atan2(p[1] - lm.centre[1], p[0] - lm.centre[0])) % 360.0
+
+        path: List[Point2] = []
+        entry_lane = road_lane("entry", entry, inner_first, at_end=True)
+        exit_lane = road_lane("exit", exit_, False, at_end=False)
+        start = angle_of(entry_lane.centreline.coords[-1]) if entry_lane else lm.leg_by_name(entry).angle_deg
+        end = angle_of(exit_lane.centreline.coords[0]) if exit_lane else lm.leg_by_name(exit_).angle_deg
+        if entry_lane:
+            line = entry_lane.centreline
+            path += [(p.x, p.y) for p in (line.interpolate(s) for s in
+                     np.arange(max(0.0, line.length - leg_m), line.length, 1.0))]
+
+        sweep = lm.travelled_deg(start, end) or 360.0
+        sign = -1.0 if lm.angle_decreases else 1.0
+        inner, outer = 0, lm.ring_lane_count - 1
+        prev = lm.previous_exit(entry, exit_)
+        move_at = lm.travelled_deg(start, lm.leg_by_name(prev).angle_deg) if prev else 0.0
+        for d in np.arange(0.0, sweep + 1e-6, step_deg):
+            a = start + sign * d
+            if inner_first:
+                f = min(1.0, max(0.0, (d - move_at) / move_over_deg))
+            else:
+                f = 1.0
+            r = (1.0 - f) * lm.ring_lane_radius(inner, a) + f * lm.ring_lane_radius(outer, a)
+            path.append((lm.centre[0] + r * math.cos(math.radians(a)), lm.centre[1] + r * math.sin(math.radians(a))))
+
+        if exit_lane:
+            line = exit_lane.centreline
+            path += [(p.x, p.y) for p in (line.interpolate(s) for s in np.arange(0.0, min(leg_m, line.length), 1.0))]
+        return path
 
     def verdict(self, trajectory: Sequence[Point2]) -> Dict[str, Any]:
         """``evaluate`` plus what the pipeline, live view and AR overlay show: the legal citation,

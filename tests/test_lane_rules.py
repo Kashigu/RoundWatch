@@ -130,3 +130,19 @@ def test_town03_counts_exits_past_road_61():
            for k in range(1, 60)]
     res = town03.evaluate(entry + arc + exit_)
     assert (res["features"]["entry_leg"], res["features"]["exit_leg"], res["features"]["exit_number"]) == ("R28", "R30", 1)
+
+
+@pytest.mark.parametrize("map_name", ["roundabout_2lane", "roundabout_oval", "town03"])
+def test_the_legal_path_is_judged_compliant(map_name):
+    # What the AR overlay shows as legal must pass the rules, for every entry and exit.
+    rules = LaneRuleEngine.for_map(map_name)
+    lm = rules.lane_map
+    for entry in (leg.name for leg in lm.legs if leg.is_entry):
+        for exit_ in (leg.name for leg in lm.exits):
+            if exit_ == entry:
+                continue  # U-turns: not in the scenarios
+            n = lm.exit_number(entry, exit_)
+            res = rules.evaluate(rules.legal_path(entry, exit_))
+            assert (res["features"]["entry_leg"], res["features"]["exit_leg"], res["features"]["exit_number"]) == \
+                (entry, exit_, n), (map_name, entry, exit_)
+            assert res["label"] == ("COMPLIANT_EXIT_1" if n == 1 else "COMPLIANT_EXIT_2PLUS"), (map_name, entry, exit_, res["reason"])

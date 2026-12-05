@@ -22,7 +22,9 @@ What is built from the network:
   forbids passenger cars to change lanes (``changeLeft`` / ``changeRight``).
 
 Where lanes overlap (junction connections crossing each other), ring wins over exit over entry,
-then the nearest centreline: a point on the ring's tarmac is "in the ring".
+then the nearest centreline: a point on the ring's tarmac is "in the ring". A connection from an
+entry straight to an exit (Town03's R8 -> R28 right turn) loses to the entry lanes it overlaps:
+where it and the way into the ring start together, the car has not chosen yet.
 
 Usage:
     from roundwatch.compliance.lane_map import load_lane_map
@@ -50,6 +52,7 @@ from roundwatch.simulation.maps import LegSpec, get_map
 Point2 = Tuple[float, float]
 
 ZONE_PRIORITY = {"ring": 0, "exit": 1, "entry": 2}  # lower wins where lanes overlap
+BYPASS_PRIORITY = 3  # an entry -> exit turn that skips the ring loses to the entry lanes it overlaps
 NEAR_LANE_M = 1.0  # a point this close outside every lane still belongs to the nearest one
 
 
@@ -91,6 +94,13 @@ class LaneArea:
     centreline: LineString
     polygon: Polygon
     is_connection: bool     # junction connection (SUMO internal lane), not a normal edge lane
+    bypass: bool = False    # connection from an entry straight to an exit, without using the ring
+
+    @property
+    def priority(self) -> int:
+        """Lower wins where lanes overlap: ring, exit, entry; an entry -> exit bypass last. Where
+        a bypass and the way into the ring start together the car has not chosen yet: entry."""
+        return BYPASS_PRIORITY if self.bypass else ZONE_PRIORITY[self.zone]
 
 
 @dataclass(frozen=True)
@@ -152,7 +162,7 @@ class LaneMap:
         the better answer), then centreline distance."""
         p = Point(x, y)
         hits = [self.lanes[i] for i in self._tree.query(p, predicate="intersects")]
-        return sorted(hits, key=lambda lane: (ZONE_PRIORITY[lane.zone], lane.is_connection, lane.centreline.distance(p)))
+        return sorted(hits, key=lambda lane: (lane.priority, lane.is_connection, lane.centreline.distance(p)))
 
     def locate(self, x: float, y: float) -> LanePosition:
         """Where (x, y) is in lane terms."""
@@ -167,7 +177,7 @@ class LaneMap:
             near = self._tree.query_nearest(p, max_distance=NEAR_LANE_M)
             if len(near) and not self._island.contains(p):
                 lane = min((self.lanes[i] for i in near),
-                           key=lambda ln: (ZONE_PRIORITY[ln.zone], ln.is_connection, ln.polygon.distance(p)))
+                           key=lambda ln: (ln.priority, ln.is_connection, ln.polygon.distance(p)))
         if lane is None:
             zone = "island" if self._island.contains(Point(x, y)) else "outside"
             return LanePosition(zone, None, None, None, angle, radius, None, None, None)
@@ -204,6 +214,40 @@ class LaneMap:
             dists.append(half * (1.0 - lateral))
         return max(0.0, min(dists)) if dists else None
 
+    def ring_lane_radius(self, lane_from_inside: int, angle_deg: float) -> float:
+        """Distance from the centre to the centreline of ring lane ``lane_from_inside`` at
+        ``angle_deg`` (atan2 in the CARLA frame). Follows the real ring: Town03's uneven one, an oval."""
+        profiles = self.__dict__.setdefault("_radius_profiles", {})
+        if lane_from_inside not in profiles:
+            profiles[lane_from_inside] = self._radius_profile(lane_from_inside)
+        bins = profiles[lane_from_inside]
+        a = (angle_deg % 360.0)
+        i = int(math.floor(a)) % 360
+        t = a - math.floor(a)
+        return float(bins[i] * (1.0 - t) + bins[(i + 1) % 360] * t)
+
+    def _radius_profile(self, lane_from_inside: int) -> np.ndarray:
+        """Median centreline radius per 1-degree bin, gaps filled around the circle."""
+        cx, cy = self.centre
+        samples: Dict[int, List[float]] = {}
+        for lane in self.lanes:
+            if lane.zone != "ring" or lane.lane_from_inside != lane_from_inside:
+                continue
+            line = lane.centreline
+            for s in np.arange(0.0, line.length + 0.25, 0.25):
+                p = line.interpolate(min(s, line.length))
+                a = math.degrees(math.atan2(p.y - cy, p.x - cx)) % 360.0
+                samples.setdefault(int(round(a)) % 360, []).append(math.hypot(p.x - cx, p.y - cy))
+        if not samples:
+            raise ValueError(f"{self.name}: no ring lane {lane_from_inside}")
+        known = sorted(samples)
+        vals = np.array([float(np.median(samples[k])) for k in known])
+        xs = np.array(known, dtype=float)
+        # periodic interpolation over the empty bins
+        xs_ext = np.concatenate([xs - 360.0, xs, xs + 360.0])
+        vals_ext = np.concatenate([vals, vals, vals])
+        return np.interp(np.arange(360, dtype=float), xs_ext, vals_ext)
+
     def leg_by_name(self, name: str) -> Leg:
         return next(leg for leg in self.legs if leg.name == name)
 
@@ -211,6 +255,29 @@ class LaneMap:
     def exits(self) -> Tuple[Leg, ...]:
         """Legs the ring can be left onto, in the direction of travel."""
         return tuple(leg for leg in self.legs if leg.is_exit)
+
+    @property
+    def angle_decreases(self) -> bool:
+        """True if the ring angle decreases in the direction of travel (clockwise in the CARLA
+        frame, the usual case for right-hand traffic). Read from the order of the legs."""
+        legs = self.legs
+        return sum((a.angle_deg - b.angle_deg) % 360.0 for a, b in zip(legs, legs[1:] + legs[:1])) <= 360.0 + 1e-6
+
+    def travelled_deg(self, from_angle: float, to_angle: float) -> float:
+        """Degrees around the ring from ``from_angle`` to ``to_angle`` in the direction of travel."""
+        return (from_angle - to_angle) % 360.0 if self.angle_decreases else (to_angle - from_angle) % 360.0
+
+    def previous_exit(self, entry_leg: str, exit_leg: str) -> Optional[str]:
+        """The exit just before ``exit_leg`` for a car from ``entry_leg``; None for the 1st exit."""
+        names = [leg.name for leg in self.legs]
+        i, prev = names.index(entry_leg), None
+        for k in range(1, len(names) + 1):
+            leg = self.legs[(i + k) % len(names)]
+            if leg.name == exit_leg:
+                return prev
+            if leg.is_exit:
+                prev = leg.name
+        return prev
 
     def exit_number(self, entry_leg: str, exit_leg: str) -> int:
         """Which exit ``exit_leg`` is for a vehicle that entered from ``entry_leg``: 1 = first exit.
@@ -320,14 +387,14 @@ def build_lane_map(name: str, net_file: str | Path, legs: Sequence[LegSpec], rin
     lanes: List[LaneArea] = []
 
     def add(lane_id: str, zone: str, leg: Optional[str], index_from_inside: int, lanes_here: int,
-            width: float, shape, is_connection: bool) -> None:
+            width: float, shape, is_connection: bool, bypass: bool = False) -> None:
         pts = carla(shape)
         if len(pts) < 2 or LineString(pts).length < 1e-3:
             return
         centreline = LineString(pts)
         polygon = centreline.buffer(width / 2.0, cap_style="flat")
         lanes.append(LaneArea(lane_id, zone, leg, index_from_inside, lanes_here, width, centreline,
-                              polygon, is_connection))
+                              polygon, is_connection, bypass))
 
     # Normal lanes of the ring and the legs
     for edge_id, (zone, leg) in edge_role.items():
@@ -373,7 +440,8 @@ def build_lane_map(name: str, net_file: str | Path, legs: Sequence[LegSpec], rin
             continue  # e.g. exit -> entry (U-turn)
         k, n = from_inside(start)
         internal = net.getLane(lane_id)
-        add(lane_id, zone, leg, k, n, internal.getWidth(), internal.getShape(), True)
+        bypass = zone == "exit" and from_role[0] == "entry"
+        add(lane_id, zone, leg, k, n, internal.getWidth(), internal.getShape(), True, bypass)
 
     # Ring centre and island from the ring's own lanes
     ring_pts = np.array([p for ln in lanes if ln.zone == "ring" and not ln.is_connection

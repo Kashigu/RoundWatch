@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from collections import Counter
 from pathlib import Path
 import time
@@ -35,36 +34,6 @@ from roundwatch.simulation.maps import MAPS, get_map
 
 DEFAULT_VIDEO = RECORDINGS_DIR / "carla_sumo_roundabout.mp4"
 DUAL_MIN_WIDTH = 1920  # frames wider than this hold two panes (south | north)
-
-
-def world_to_camera_view(pt_world, cam_pos, cam_rot, fov=90.0, w=1280, h=720):
-    """Project CARLA 3D world coordinate (X, Y, Z) to 2D camera viewport (u, v)."""
-    dx = pt_world[0] - cam_pos[0]
-    dy = pt_world[1] - cam_pos[1]
-    dz = pt_world[2] - cam_pos[2]
-
-    pitch = math.radians(cam_rot[0])
-    yaw = math.radians(cam_rot[1])
-
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    cp, sp = math.cos(pitch), math.sin(pitch)
-
-    R_yaw = np.array([[cy, sy, 0], [-sy, cy, 0], [0, 0, 1]])
-    R_pitch = np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
-    d_vec = np.array([dx, dy, dz])
-    c_vec = R_pitch @ (R_yaw @ d_vec)
-
-    z_cam = c_vec[0]
-    if z_cam <= 2.0:
-        return None
-
-    x_cam = c_vec[1]
-    y_cam = -c_vec[2]
-
-    focal = (w / 2.0) / math.tan(math.radians(fov / 2.0))
-    u = (x_cam * focal / z_cam) + (w / 2.0)
-    v = (y_cam * focal / z_cam) + (h / 2.0)
-    return u, v, z_cam
 
 
 def run_full_pipeline(

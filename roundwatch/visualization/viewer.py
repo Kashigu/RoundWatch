@@ -13,16 +13,23 @@ Playback Controls:
   TIMELINE SLIDER: Scrub to any frame instantly
   MOUSE CLICK    : Click any vehicle to inspect its Highway Code corridor & telemetry
   C              : Clear selection (hide all corridor lines)
+  L              : Show / hide the lane map
   R              : Restart playback from frame 0
   Q / ESC        : Exit viewer
+
+Corridors come from the lane map of ``--map`` (the map the video was recorded on) and the
+verdicts in ``compliance_results.json``; they are projected with the map's camera poses.
+
+Usage:
+    python -m roundwatch.visualization.viewer
+    python -m roundwatch.visualization.viewer --map roundabout_2lane --output-dir work/output/quick
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import os
 from pathlib import Path
-import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -30,17 +37,39 @@ import cv2
 import numpy as np
 
 
+from roundwatch.compliance.lane_map import load_lane_map
 from roundwatch.paths import OUTPUT_DIR, RECORDINGS_DIR
-from roundwatch.compliance.geometry import RoundaboutGeometry
-from roundwatch.perception.homography import RoadwayHomography
+from roundwatch.perception.camera import PinholeCamera
+from roundwatch.simulation.maps import MAPS, get_map
 from roundwatch.visualization.ar_overlay import AROverlayEngine
+from roundwatch.visualization.lane_map_view import draw_lane_map
+
+
+def vehicle_at(tracks: Dict[int, Dict[str, Any]], frame_idx: int, x: float, y: float,
+               margin: int = 25) -> Optional[int]:
+    """Track id whose box (``history_bboxes`` in tracks.json, video pixels) is under (x, y) in
+    ``frame_idx``, within ``margin`` px; the nearest box centre wins. None if no box is there."""
+    best, best_d = None, float("inf")
+    for tid, tdata in tracks.items():
+        ff, lf = tdata.get("first_frame", 0), tdata.get("last_frame", 0)
+        bboxes = tdata.get("history_bboxes", [])
+        if not ff <= frame_idx <= lf or frame_idx - ff >= len(bboxes):
+            continue
+        x1, y1, x2, y2 = bboxes[frame_idx - ff]
+        if x2 <= x1 or y2 <= y1:
+            continue  # not seen yet in this track (placeholder box)
+        if x1 - margin <= x <= x2 + margin and y1 - margin <= y <= y2 + margin:
+            d = (x - (x1 + x2) / 2.0) ** 2 + (y - (y1 + y2) / 2.0) ** 2
+            if d < best_d:
+                best, best_d = tid, d
+    return best
 
 
 def launch_viewer(
     raw_video_path: str = str(OUTPUT_DIR / "roundwatch_ar_annotated.mp4"),
     compliance_path: str = str(OUTPUT_DIR / "compliance_results.json"),
     tracks_path: str = str(OUTPUT_DIR / "tracks.json"),
-    homography_path: str = "assets/configs/homography_town03.json",
+    map_name: str = "town03",
 ) -> None:
     v_path = Path(raw_video_path)
     if not v_path.exists():
@@ -58,34 +87,15 @@ def launch_viewer(
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     is_pre_annotated = "annotated" in str(v_path).lower()
 
-    # Initialize Homography & AR Engine
-    geom = RoundaboutGeometry()
-    homography = RoadwayHomography()
-    homography_south = RoadwayHomography()
-    homography_north = RoadwayHomography()
-
-    if Path(homography_path).exists():
-        with open(homography_path, "r") as f:
-            cfg = json.load(f)
-        homography.H = np.array(cfg.get("H_matrix", np.eye(3)), dtype=np.float64)
-        homography.H_inv = np.array(cfg.get("H_inv_matrix", np.eye(3)), dtype=np.float64)
-
-        if "cameras_720" in cfg:
-            s_cfg = cfg["cameras_720"]["cam_south"]
-            n_cfg = cfg["cameras_720"]["cam_north"]
-            homography_south.H = np.array(s_cfg["H_matrix"], dtype=np.float64)
-            homography_south.H_inv = np.array(s_cfg["H_inv_matrix"], dtype=np.float64)
-            homography_north.H = np.array(n_cfg["H_matrix"], dtype=np.float64)
-            homography_north.H_inv = np.array(n_cfg["H_inv_matrix"], dtype=np.float64)
-        else:
-            homography_south = homography
-            homography_north = homography
-
-    ar_engine = AROverlayEngine(geometry=geom, homography=homography, corridor_width_m=3.6, alpha=0.45)
-    ar_engine_south = AROverlayEngine(geometry=geom, homography=homography_south, corridor_width_m=3.6, alpha=0.45)
-    ar_engine_north = AROverlayEngine(geometry=geom, homography=homography_north, corridor_width_m=3.6, alpha=0.45)
-
     is_dual = (width > 1920)
+    pane_w = width // 2 if is_dual else width
+
+    # AR engines: one per camera pane, projecting the lane map's corridors with the camera pose
+    spec = get_map(map_name)
+    lane_map = load_lane_map(map_name)
+    ar_engine_south = AROverlayEngine(lane_map, PinholeCamera.from_pose(spec.cam_south, pane_w, height), alpha=0.45)
+    ar_engine_north = AROverlayEngine(lane_map, PinholeCamera.from_pose(spec.cam_north, pane_w, height), alpha=0.45)
+    show_lane_map = False
     win_w = 1600 if is_dual else 1280
     win_h = 450 if is_dual else 720
 
@@ -153,39 +163,21 @@ def launch_viewer(
     def on_mouse(event: int, x: int, y: int, flags: int, param: Any) -> None:
         nonlocal selected_veh_id
         if event == cv2.EVENT_LBUTTONDOWN:
-            video_x = int(x * (width / float(win_w)))
-            video_y = int(y * (height / float(win_h)))
-
-            clicked_id = None
-            min_center_dist = float("inf")
-
-            for tid, tdata in tracks_data.items():
-                ff = tdata.get("first_frame", 0)
-                lf = tdata.get("last_frame", 0)
-                if ff <= current_frame_idx <= lf:
-                    offset = current_frame_idx - ff
-                    bboxes = tdata.get("history_bboxes", [])
-                    if offset < len(bboxes):
-                        bx1, by1, bx2, by2 = bboxes[offset]
-                        # Direct box hit with 25px margin
-                        if (bx1 - 25 <= video_x <= bx2 + 25) and (by1 - 25 <= video_y <= by2 + 25):
-                            cx = (bx1 + bx2) / 2.0
-                            cy = (by1 + by2) / 2.0
-                            dist = (video_x - cx) ** 2 + (video_y - cy) ** 2
-                            if dist < min_center_dist:
-                                min_center_dist = dist
-                                clicked_id = tid
-
+            # OpenCV already gives (x, y) in video pixels, whatever the window size
+            clicked_id = vehicle_at(tracks_data, current_frame_idx, x, y)
             if clicked_id is not None:
                 if selected_veh_id == clicked_id:
                     selected_veh_id = None
                     print(f"[Viewer] Deselected Vehicle #{clicked_id}")
                 else:
                     selected_veh_id = clicked_id
-                    print(f"[Viewer] Selected Vehicle #{selected_veh_id} -> Displaying Highway Code Corridors")
+                    verdict = compliance_data.get(clicked_id, {})
+                    print(f"[Viewer] Selected vehicle #{clicked_id}: {verdict.get('label', 'not judged')}")
+                    if not verdict.get("features", {}).get("exit_number"):
+                        print("         (entry or exit not seen: no corridor to draw)")
             else:
                 selected_veh_id = None
-                print("[Viewer] Cleared selection")
+                print(f"[Viewer] No vehicle at ({x}, {y}) in frame {current_frame_idx}: selection cleared")
 
     cv2.setMouseCallback(window_name, on_mouse)
 
@@ -226,10 +218,18 @@ def launch_viewer(
         active_tracks = tracks_by_frame.get(current_frame_idx, [])
 
         # Display Frame: If pre-annotated and no selection, use directly for max 60+ FPS smoothness
-        if is_pre_annotated and selected_veh_id is None:
+        if is_pre_annotated and selected_veh_id is None and not show_lane_map:
             annotated = frame
         else:
             annotated = frame.copy()
+            panes = [(ar_engine_south, 0), (ar_engine_north, pane_w)] if is_dual else [(ar_engine_south, 0)]
+            for engine, x0 in panes:
+                pane = annotated[:, x0:x0 + pane_w]
+                if show_lane_map:
+                    pane[:] = draw_lane_map(pane, lane_map, engine.camera, alpha=0.25, labels=False)
+                if selected_veh_id is not None and selected_veh_id in compliance_data:
+                    traj = tracks_data.get(selected_veh_id, {}).get("trajectory_road", [])
+                    engine.draw_corridors(pane, compliance_data[selected_veh_id], [p[:2] for p in traj])
             if selected_veh_id is not None:
                 # Highlight selected vehicle with cyan box
                 for trk in active_tracks:
@@ -263,9 +263,11 @@ def launch_viewer(
                 (230, 230, 230),
                 1,
             )
+            verdict = compliance_data.get(selected_veh_id, {})
+            exit_n = verdict.get("features", {}).get("exit_number")
             cv2.putText(
                 annotated,
-                f"Tracking Active | Trajectory Path Projected",
+                f"{verdict.get('label', 'not judged')}" + (f" | exit {exit_n}" if exit_n else ""),
                 (width - 640, 112),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.50,
@@ -315,6 +317,8 @@ def launch_viewer(
             updating_trackbar = True
             cv2.setTrackbarPos("Timeline", window_name, current_frame_idx)
             updating_trackbar = False
+        elif key in (ord("l"), ord("L")):
+            show_lane_map = not show_lane_map
         elif key in (ord("c"), ord("C")):
             selected_veh_id = None
             print("[Viewer] Selection cleared.")
@@ -329,5 +333,17 @@ def launch_viewer(
     cv2.destroyAllWindows()
 
 
+def main() -> None:
+    ap = argparse.ArgumentParser(description="RoundWatch AR desktop viewer for a pipeline run")
+    ap.add_argument("--map", default="town03", choices=sorted(MAPS), help="map the video was recorded on")
+    ap.add_argument("--output-dir", default=str(OUTPUT_DIR), help="pipeline output folder (default: %(default)s)")
+    ap.add_argument("--video", help="video to play (default: <output-dir>/roundwatch_ar_annotated.mp4)")
+    args = ap.parse_args()
+    out = Path(args.output_dir)
+    launch_viewer(raw_video_path=args.video or str(out / "roundwatch_ar_annotated.mp4"),
+                  compliance_path=str(out / "compliance_results.json"), tracks_path=str(out / "tracks.json"),
+                  map_name=args.map)
+
+
 if __name__ == "__main__":
-    launch_viewer()
+    main()

@@ -9,7 +9,7 @@ Vehicles scored: **63** (realized labels from the recorded SUMO lanes; 0 exclude
 | Setup | Coverage | Accuracy | Accuracy when judged | Violation precision | Violation recall | False accusations | Exit count correct |
 |---|---|---|---|---|---|---|---|
 | A (true positions) | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0 (0 ghost) | 1.000 |
-| B (perceived tracks) | 0.952 | 0.810 | 0.850 | 1.000 | 0.727 | 0 (0 ghost) | 0.850 |
+| B (perceived tracks) | 0.921 | 0.810 | 0.879 | 1.000 | 0.727 | 0 (0 ghost) | 0.879 |
 
 ## A (true positions)
 
@@ -31,7 +31,7 @@ Confusion (rows: true, columns: predicted)
 
 | Class | Support | Precision | Recall |
 |---|---|---|---|
-| COMPLIANT_EXIT1 | 21 | 0.741 | 0.952 |
+| COMPLIANT_EXIT1 | 21 | 0.8 | 0.952 |
 | COMPLIANT_EXIT2PLUS | 20 | 0.882 | 0.75 |
 | INF_OUTER_MISUSE | 22 | 1.0 | 0.727 |
 
@@ -40,7 +40,7 @@ Confusion (rows: true, columns: predicted)
 | true \ pred | COMPLIANT_EXIT1 | COMPLIANT_EXIT2PLUS | INF_OUTER_MISUSE | UNDETERMINED | MISSED |
 |---|---|---|---|---|---|
 | COMPLIANT_EXIT1 | 20 | 0 | 0 | 1 | 0 |
-| COMPLIANT_EXIT2PLUS | 3 | 15 | 0 | 1 | 1 |
-| INF_OUTER_MISUSE | 4 | 2 | 16 | 0 | 0 |
+| COMPLIANT_EXIT2PLUS | 2 | 15 | 0 | 2 | 1 |
+| INF_OUTER_MISUSE | 3 | 2 | 16 | 1 | 0 |
 
 Tracking: 71 tracks; 62 vehicles followed by a track; 6 split over 2+ tracks; 1 ghost tracks (0 flagged as a violation).

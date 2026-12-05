@@ -764,10 +764,10 @@
     "B (perceived tracks)": {
       "metrics": {
         "vehicles": 63,
-        "judged": 60,
-        "coverage": 0.952,
+        "judged": 58,
+        "coverage": 0.921,
         "accuracy": 0.81,
-        "accuracy_when_judged": 0.85,
+        "accuracy_when_judged": 0.879,
         "violation": {
           "violators": 22,
           "flagged": 16,
@@ -780,7 +780,7 @@
         "per_class": {
           "COMPLIANT_EXIT1": {
             "support": 21,
-            "precision": 0.741,
+            "precision": 0.8,
             "recall": 0.952
           },
           "COMPLIANT_EXIT2PLUS": {
@@ -801,18 +801,19 @@
           },
           "COMPLIANT_EXIT2PLUS": {
             "COMPLIANT_EXIT2PLUS": 15,
-            "COMPLIANT_EXIT1": 3,
-            "MISSED": 1,
-            "UNDETERMINED": 1
+            "COMPLIANT_EXIT1": 2,
+            "UNDETERMINED": 2,
+            "MISSED": 1
           },
           "INF_OUTER_MISUSE": {
             "INF_OUTER_MISUSE": 16,
-            "COMPLIANT_EXIT1": 4,
-            "COMPLIANT_EXIT2PLUS": 2
+            "COMPLIANT_EXIT1": 3,
+            "COMPLIANT_EXIT2PLUS": 2,
+            "UNDETERMINED": 1
           }
         }
       },
-      "exit_count_accuracy": 0.85,
+      "exit_count_accuracy": 0.879,
       "tracking": {
         "tracks": 71,
         "vehicles_with_a_track": 62,
@@ -1280,16 +1281,16 @@
         {
           "sumo_id": "v033_R8_exit2_COMPLIANT_EXIT2PLUS",
           "true": "COMPLIANT_EXIT2PLUS",
-          "pred": "COMPLIANT_EXIT1",
-          "rule_label": "COMPLIANT_EXIT_1",
+          "pred": "UNDETERMINED",
+          "rule_label": "TRANSIT_INCOMPLETE",
           "exit_number": 2,
-          "inferred_exits": 1,
+          "inferred_exits": null,
           "tracks": 1,
           "main_track": 36,
           "points": 686,
           "fragments_10plus_frames": 1,
           "true_4class": "INF_DIRECT_CUTOFF",
-          "pred_4class": "COMPLIANT_EXIT1"
+          "pred_4class": "UNDETERMINED"
         },
         {
           "sumo_id": "v034_R30_exit2_INF_OUTER_MISUSE",
@@ -1656,16 +1657,16 @@
         {
           "sumo_id": "v060_R8_exit3_INF_OUTER_MISUSE",
           "true": "INF_OUTER_MISUSE",
-          "pred": "COMPLIANT_EXIT1",
-          "rule_label": "COMPLIANT_EXIT_1",
+          "pred": "UNDETERMINED",
+          "rule_label": "TRANSIT_INCOMPLETE",
           "exit_number": 3,
-          "inferred_exits": 1,
+          "inferred_exits": null,
           "tracks": 3,
           "main_track": 63,
           "points": 227,
           "fragments_10plus_frames": 3,
           "true_4class": "INF_OUTER_MISUSE",
-          "pred_4class": "COMPLIANT_EXIT1"
+          "pred_4class": "UNDETERMINED"
         },
         {
           "sumo_id": "v061_R30_exit1_COMPLIANT_EXIT1",

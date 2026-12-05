@@ -1,29 +1,34 @@
-"""Augmented Reality (AR) Overlay Engine for Roundabout Rule Compliance.
+"""Augmented Reality (AR) overlay for roundabout rule compliance, drawn on the camera image.
 
-Implements dynamic visual projection directly onto 1080p video frames:
-- Green Corridor: Permitted / legal circulatory paths per Art. 14.º-A
-- Red Corridor: Prohibited maneuvers / detected infractions
-- Blue Trail: Actual executed vehicle trajectory
-- Azuma AR Principle: Corridors rendered on-demand (per selected vehicle) to eliminate visual clutter.
+- Green corridor: the legal way through the roundabout for the selected vehicle's entry and exit
+  (Art. 14.º-A), from the lane map (``LaneRuleEngine.legal_path``)
+- Red corridor: the path the vehicle drove, when the lane rules found an infraction
+- Optional lane-map layer: every lane of the lane map, as the rules see them
+- Azuma AR principle: corridors are drawn only for the selected vehicle, to avoid clutter.
+
+Road shapes are projected with the camera's pose (exact pinhole model,
+roundwatch/perception/camera.py) and clipped to what is in front of the camera.
 """
 
 from __future__ import annotations
 
-import math
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
+from shapely.geometry import LineString, Polygon
 
+from roundwatch.compliance.lane_map import LaneMap
+from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.paths import OUTPUT_DIR
-from roundwatch.compliance.classifier import TrajectoryClassifier
-from roundwatch.compliance.geometry import RoundaboutGeometry
-from roundwatch.perception.homography import RoadwayHomography
+from roundwatch.perception.camera import PinholeCamera
+from roundwatch.visualization.lane_map_view import draw_lane_map
+
+Point2 = Tuple[float, float]
 
 
 class AROverlayEngine:
-    """Renders semi-transparent AR corridors, compliance badges, and infraction evidence."""
+    """Renders semi-transparent AR corridors, compliance badges, and infraction evidence for one camera."""
 
     # Color definitions (BGR format for OpenCV)
     COLOR_LEGAL_GREEN = (40, 205, 50)       # Legal corridor
@@ -35,108 +40,65 @@ class AROverlayEngine:
 
     def __init__(
         self,
-        geometry: Optional[RoundaboutGeometry] = None,
-        homography: Optional[RoadwayHomography] = None,
-        corridor_width_m: float = 3.6,
+        lane_map: LaneMap,
+        camera: PinholeCamera,
+        corridor_width_m: float = 3.2,
         alpha: float = 0.40,
+        show_lane_map: bool = False,
     ) -> None:
-        self.geom = geometry or RoundaboutGeometry()
-        self.homography = homography or RoadwayHomography()
+        self.lane_map = lane_map
+        self.rules = LaneRuleEngine(lane_map)
+        self.camera = camera
         self.corridor_width_m = corridor_width_m
         self.alpha = alpha
+        self.show_lane_map = show_lane_map
+        self._view = camera.in_front(min_depth=1.0)
 
         # Output directory for infraction evidence
         self.evidence_dir = OUTPUT_DIR / "infractions"
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
         self.saved_infractions: set = set()
 
-    def generate_legal_corridor_road(
-        self, entry_leg: int, exit_leg: int, num_pts: int = 40
-    ) -> List[Tuple[float, float]]:
-        """Generate centerline points of legal path per Portuguese Highway Code."""
-        cx, cy = self.geom.cx, self.geom.cy
-        r_outer = self.geom.r_outer - 1.2
-        r_inner = self.geom.r_inner - 1.2
+    # --- corridors ---------------------------------------------------------------------------
+    def legal_corridor_road(self, entry_leg: str, exit_leg: str) -> List[Point2]:
+        """Centreline of the legal path (CARLA metres) for a vehicle from ``entry_leg`` to ``exit_leg``."""
+        return self.rules.legal_path(entry_leg, exit_leg)
 
-        entry_ang = self.geom.leg_angles[entry_leg]
-        num_exits = (exit_leg - entry_leg) % self.geom.num_legs
-        if num_exits == 0:
-            num_exits = self.geom.num_legs
-        span_deg = num_exits * 90.0
+    def corridor_polygons(self, centerline: Sequence[Sequence[float]]) -> List[np.ndarray]:
+        """A ribbon ``corridor_width_m`` wide around a road-plane centreline, as pixel polygons
+        (the part in front of the camera; the image clips the rest)."""
+        pts = [(float(p[0]), float(p[1])) for p in centerline]
+        if len(pts) < 2:
+            return []
+        ribbon = LineString(pts).buffer(self.corridor_width_m / 2.0, cap_style="flat", join_style="round")
+        out = []
+        visible = ribbon.intersection(self._view)
+        for part in getattr(visible, "geoms", [visible]):
+            if isinstance(part, Polygon) and not part.is_empty:
+                uv, _ = self.camera.project(np.asarray(part.exterior.coords)[:, :2])
+                out.append(np.round(uv).astype(np.int32))
+        return out
 
-        corridor_pts: List[Tuple[float, float]] = []
-
-        if num_exits == 1:
-            # Legal path for Exit 1: stay in outer lane
-            for i in range(num_pts):
-                frac = i / float(num_pts - 1)
-                ang = math.radians(entry_ang - frac * span_deg)
-                px = cx + r_outer * math.cos(ang)
-                py = cy + r_outer * math.sin(ang)
-                corridor_pts.append((px, py))
-        else:
-            # Legal path for Exit 2+: inner ring, move outward after prior exit
-            shift_start_deg = (num_exits - 1) * 90.0 + 10.0
-            shift_end_deg = shift_start_deg + 40.0
-
-            for i in range(num_pts):
-                frac = i / float(num_pts - 1)
-                cur_span = frac * span_deg
-                ang = math.radians(entry_ang - cur_span)
-
-                if cur_span < shift_start_deg:
-                    r = r_inner
-                elif cur_span < shift_end_deg:
-                    t = (cur_span - shift_start_deg) / (shift_end_deg - shift_start_deg)
-                    r = r_inner + t * (r_outer - r_inner)
-                else:
-                    r = r_outer
-
-                px = cx + r * math.cos(ang)
-                py = cy + r * math.sin(ang)
-                corridor_pts.append((px, py))
-
-        return corridor_pts
-
-    def generate_corridor_polygon(
-        self, centerline: List[Tuple[float, float]]
-    ) -> np.ndarray:
-        """Create a 2D ribbon polygon by extruding normal offsets along centerline."""
-        if len(centerline) < 2:
-            return np.zeros((0, 2), dtype=np.int32)
-
-        half_w = self.corridor_width_m / 2.0
-        left_pts = []
-        right_pts = []
-
-        for i in range(len(centerline)):
-            if i < len(centerline) - 1:
-                dx = centerline[i + 1][0] - centerline[i][0]
-                dy = centerline[i + 1][1] - centerline[i][1]
-            else:
-                dx = centerline[i][0] - centerline[i - 1][0]
-                dy = centerline[i][1] - centerline[i - 1][1]
-
-            length = math.hypot(dx, dy)
-            if length < 1e-4:
-                length = 1.0
-            nx = -dy / length
-            ny = dx / length
-
-            lx = centerline[i][0] + nx * half_w
-            ly = centerline[i][1] + ny * half_w
-            rx = centerline[i][0] - nx * half_w
-            ry = centerline[i][1] - ny * half_w
-
-            # Project metric road coordinates to camera pixels
-            u_l, v_l = self.homography.road_to_pixel(lx, ly)
-            u_r, v_r = self.homography.road_to_pixel(rx, ry)
-
-            left_pts.append((u_l, v_l))
-            right_pts.append((u_r, v_r))
-
-        poly_pixels = left_pts + list(reversed(right_pts))
-        return np.array(poly_pixels, dtype=np.int32)
+    def draw_corridors(self, frame: np.ndarray, result: Dict[str, Any],
+                       trajectory: Optional[Sequence[Sequence[float]]] = None) -> np.ndarray:
+        """Blend the legal corridor (green) and, for an infraction, the driven path (red) into
+        ``frame`` (in place; also returned). ``result`` is a ``LaneRuleEngine.verdict``."""
+        features = result.get("features", {})
+        entry, exit_ = features.get("entry_leg"), features.get("exit_leg")
+        overlay = frame.copy()
+        drawn = False
+        if entry and exit_ and features.get("exit_number"):
+            for poly in self.corridor_polygons(self.legal_corridor_road(entry, exit_)):
+                cv2.fillPoly(overlay, [poly], self.COLOR_LEGAL_GREEN)
+                drawn = True
+        if not result.get("is_compliant", True):
+            executed = trajectory if trajectory is not None else result.get("raw_trajectory", [])
+            for poly in self.corridor_polygons(executed):
+                cv2.fillPoly(overlay, [poly], self.COLOR_INFRACTION_RED)
+                drawn = True
+        if drawn:
+            cv2.addWeighted(overlay, self.alpha, frame, 1.0 - self.alpha, 0, frame)
+        return frame
 
     def render_overlay(
         self,
@@ -149,49 +111,12 @@ class AROverlayEngine:
     ) -> np.ndarray:
         """Render complete AR scene: badges, corridors on-demand, and HUD."""
         annotated = frame.copy()
-        overlay = frame.copy()
+        if self.show_lane_map:
+            annotated = draw_lane_map(annotated, self.lane_map, self.camera, alpha=0.25, labels=False)
 
-        # 1. Render On-Demand Corridors (Azuma AR principle: only for selected vehicle)
-        if selected_track_id is not None:
-            res = compliance_results.get(selected_track_id, {})
-            is_compliant = res.get("is_compliant", True)
-            metrics = res.get("metrics", {})
-
-            # Recover entry and exit legs
-            entry_x = res.get("entry_x")
-            entry_y = res.get("entry_y")
-            if entry_x is None or entry_y is None:
-                sel_trk = next((t for t in active_tracks if t.get("track_id") == selected_track_id), None)
-                if sel_trk and sel_trk.get("history_pixels"):
-                    first_px = sel_trk["history_pixels"][0]
-                    entry_x, entry_y = self.homography.pixel_to_road(first_px[0], first_px[1])
-                else:
-                    entry_x, entry_y = 2.0, 27.0
-
-            e_leg = self.geom.identify_leg(entry_x, entry_y)
-            num_exits = metrics.get("num_exits", 2)
-            x_leg = (e_leg + num_exits) % self.geom.num_legs
-
-            # Legal corridor (Green)
-            legal_center = self.generate_legal_corridor_road(e_leg, x_leg)
-            legal_poly = self.generate_corridor_polygon(legal_center)
-            if len(legal_poly) > 2:
-                cv2.fillPoly(overlay, [legal_poly], self.COLOR_LEGAL_GREEN)
-
-            # If vehicle committed infraction, highlight executed path in Red corridor
-            if not is_compliant:
-                executed_pts = [(pt[0], pt[1]) for pt in res.get("raw_trajectory", [])]
-                if not executed_pts:
-                    sel_trk = next((t for t in active_tracks if t.get("track_id") == selected_track_id), None)
-                    if sel_trk and sel_trk.get("history_pixels"):
-                        executed_pts = [self.homography.pixel_to_road(p[0], p[1]) for p in sel_trk["history_pixels"]]
-                if len(executed_pts) >= 2:
-                    infraction_poly = self.generate_corridor_polygon(executed_pts)
-                    if len(infraction_poly) > 2:
-                        cv2.fillPoly(overlay, [infraction_poly], self.COLOR_INFRACTION_RED)
-
-            # Blend transparent overlay with base frame
-            cv2.addWeighted(overlay, self.alpha, annotated, 1.0 - self.alpha, 0, annotated)
+        # 1. Corridors on demand (Azuma AR principle: only for the selected vehicle)
+        if selected_track_id is not None and selected_track_id in compliance_results:
+            self.draw_corridors(annotated, compliance_results[selected_track_id])
 
         # 2. Render Vehicle Bounding Boxes (Clean Object Detection Mode)
         for trk in active_tracks:
