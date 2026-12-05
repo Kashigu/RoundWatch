@@ -4,7 +4,8 @@ Reads a recording with the south and north panes side by side, runs YOLO + BoT-S
 and the cross-camera fusion, draws the vehicle IDs, and writes to the output folder:
 ``roundwatch_ar_annotated.mp4``, ``tracks.json`` (with each vehicle's road-plane trajectory),
 ``compliance_results.json`` (lane-rule verdict per vehicle: roundwatch/compliance/lane_rules.py,
-3 classes, direct cutoffs out of scope) and ``benchmark_report.json``.
+3 classes, direct cutoffs out of scope) and ``benchmark_report.json`` (verdict counts, and tracking
+scored in road coordinates when the video has ground truth: roundwatch/bench/pipeline_report.py).
 
 Usage:
     python -m roundwatch.pipeline                                  # default Town03 recording
@@ -25,7 +26,7 @@ import cv2
 import numpy as np
 
 
-from roundwatch.paths import MODELS_DIR, OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, project_file
+from roundwatch.paths import OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, project_file
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.bench.pipeline_report import run_benchmark_report
 from roundwatch.perception.detector import VehicleDetector
@@ -33,6 +34,7 @@ from roundwatch.perception.tracker import DynamicMultiCameraTracker
 from roundwatch.simulation.maps import MAPS, get_map
 
 DEFAULT_VIDEO = RECORDINGS_DIR / "carla_sumo_roundabout.mp4"
+DEFAULT_GT = RECORDINGS_DIR / "carla_sumo_gt.json"  # ground truth recorded with DEFAULT_VIDEO
 DUAL_MIN_WIDTH = 1920  # frames wider than this hold two panes (south | north)
 
 
@@ -45,11 +47,14 @@ def run_full_pipeline(
     confidence: float = 0.25,
     imgsz: Optional[int] = None,
     max_frames: Optional[int] = None,
+    gt_path: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
     """Run detection, tracking and fusion on a dual video and write the outputs to ``output_dir``.
 
     ``map_name`` selects the camera poses, tracking region and roundabout geometry
     (``roundwatch/simulation/maps.py``); it must match the map the video was recorded on.
+    ``gt_path``: ground truth recorded with the video, to score tracking in the run report;
+    by default the default video's own ground truth, and none for any other video.
     """
     video_file = project_file(video_path)
     if not video_file.is_file():
@@ -229,11 +234,20 @@ def run_full_pipeline(
     print(f"  Tracks Exported:     {tracks_json_path} (Total Vehicles: {len(clean_tracks)})")
     print(f"  Compliance Exported: {compliance_json_path} ({', '.join(f'{k} {n}' for k, n in sorted(verdicts.items()))})")
 
-    # Benchmark report
+    # Run report: verdict counts, and tracking scored against ground truth when the video has it
+    if gt_path is None and video_file == DEFAULT_VIDEO.resolve():
+        gt_path = DEFAULT_GT
     benchmark_report = run_benchmark_report(
-        tracks_path=str(tracks_json_path),
-        classifier_metrics_path=str(MODELS_DIR / "classifier_metrics.json"),
-        output_report_path=str(out_path / "benchmark_report.json"),
+        tracks_path=tracks_json_path,
+        compliance_path=compliance_json_path,
+        output_report_path=out_path / "benchmark_report.json",
+        map_name=spec.name,
+        tracking_roi=spec.tracking_roi,
+        video=video_file,
+        fps=fps,
+        frames_processed=processed,
+        processing_fps=round(overall_fps, 1),
+        gt_path=project_file(gt_path) if gt_path else None,
     )
 
     return {
@@ -266,6 +280,9 @@ def main() -> None:
     parser.add_argument("--imgsz", type=int, default=None,
                         help="YOLO inference size in px (default: frame width, at least 1280)")
     parser.add_argument("--max-frames", type=int, default=None, help="stop after this many frames (quick tests)")
+    parser.add_argument("--gt", default=None,
+                        help="ground truth recorded with the video (carla_sumo_gt.json list or gt.jsonl), to score "
+                             "tracking in benchmark_report.json (default: the default video's own; none otherwise)")
     args = parser.parse_args()
 
     run_full_pipeline(
@@ -277,6 +294,7 @@ def main() -> None:
         confidence=args.conf,
         imgsz=args.imgsz,
         max_frames=args.max_frames,
+        gt_path=args.gt,
     )
 
 

@@ -1,223 +1,178 @@
-"""Benchmarking & Empirical Validation Suite for RoundWatch.
+"""The pipeline run's own report: what this run produced, and how well it tracked if there is ground truth.
 
-Computes standard multi-object tracking metrics (MOTA, MOTP, IDsw, Frag, MT, ML),
-compliance classification accuracy (Precision, Recall, F1), and performs camera
-elevation ablation studies (h in {6m, 8m, 10m}) following Section IV-B of the paper.
+Written by ``roundwatch/pipeline.py`` as ``benchmark_report.json`` next to ``tracks.json`` and
+``compliance_results.json``. Everything in it comes from the run itself:
+
+    run          when, which video and map, frames, processing speed
+    verdicts     how many vehicles got each lane-rule label (from compliance_results.json)
+    tracking     only with ground truth for the video: CLEAR MOT in road coordinates. Each fused
+                 track's road position is matched frame by frame to the true positions of the
+                 vehicles inside the map's tracking area that a camera sees (gate ``gate_m``). MOTA = 1 - (misses +
+                 false positives + ID switches) / true positions; it can be negative.
+                 Without ground truth: ``{"status": "no ground truth"}``, no number.
+
+Ground truth formats: the co-simulation recorder's list (``carla_sumo_gt.json``: rows with
+``frame_idx``, ``vehicle_id``, ``x``, ``y``) or record_dataset.py's ``gt.jsonl`` (one frame per line).
+
+Benchmarks with fixed data live elsewhere: lane compliance in roundwatch/bench/lane_compliance
+(docs/benchmark_results/benchmark1/), detection + tracking per camera in roundwatch/bench/tracking.py.
 """
 
 from __future__ import annotations
 
 import json
 import math
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from roundwatch.paths import MODELS_DIR, OUTPUT_DIR, RECORDINGS_DIR
+Point2 = Tuple[float, float]
 
 
-class TrackingBenchmark:
-    """Computes CLEAR MOT multi-object tracking metrics against ground truth."""
+def load_ground_truth(path: str | Path, visible_only: bool = True) -> Dict[int, Dict[Any, Point2]]:
+    """frame -> {vehicle id: (x, y)} from either ground-truth format. With ``visible_only`` a
+    vehicle counts only in frames where at least one camera sees it (it has a box there)."""
+    path = Path(path)
+    frames: Dict[int, Dict[Any, Point2]] = defaultdict(dict)
+    if path.suffix == ".jsonl":
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    fr = json.loads(line)
+                    for v in fr.get("vehicles", []):
+                        if visible_only and not (v.get("south") or v.get("north")):
+                            continue
+                        frames[int(fr["frame"])][v.get("carla_id", v.get("sumo_id"))] = (float(v["x"]), float(v["y"]))
+    else:
+        with open(path, "r", encoding="utf-8") as f:
+            for r in json.load(f):
+                if visible_only and not (r.get("bbox_south") or r.get("bbox_north")):
+                    continue
+                frames[int(r["frame_idx"])][r["vehicle_id"]] = (float(r["x"]), float(r["y"]))
+    return dict(frames)
 
-    def __init__(self, iou_threshold: float = 0.35) -> None:
-        self.iou_threshold = iou_threshold
 
-    @staticmethod
-    def _compute_iou(bb_a: Tuple[int, int, int, int], bb_b: Tuple[int, int, int, int]) -> float:
-        x1 = max(bb_a[0], bb_b[0])
-        y1 = max(bb_a[1], bb_b[1])
-        x2 = min(bb_a[2], bb_b[2])
-        y2 = min(bb_a[3], bb_b[3])
-        w = max(0, x2 - x1)
-        h = max(0, y2 - y1)
-        intersection = w * h
-        area_a = (bb_a[2] - bb_a[0]) * (bb_a[3] - bb_a[1])
-        area_b = (bb_b[2] - bb_b[0]) * (bb_b[3] - bb_b[1])
-        union = area_a + area_b - intersection
-        return float(intersection / union) if union > 0 else 0.0
+def tracks_by_frame(tracks: Dict[Any, Dict[str, Any]], fps: float) -> Dict[int, Dict[Any, Point2]]:
+    """frame -> {track id: (x, y)} from tracks.json's ``trajectory_road`` ([x, y, t] with t = frame / fps)."""
+    frames: Dict[int, Dict[Any, Point2]] = defaultdict(dict)
+    for tid, t in tracks.items():
+        for x, y, ts in t.get("trajectory_road", []):
+            frames[int(round(ts * fps))][tid] = (float(x), float(y))
+    return dict(frames)
 
-    def evaluate(
-        self,
-        gt_records: List[Dict[str, Any]],
-        tracked_records: Dict[int, Dict[str, Any]],
-        total_frames: int,
-    ) -> Dict[str, Any]:
-        """Compute MOTA, MOTP, False Positives, False Negatives, and ID switches."""
-        # Index ground truth by frame_idx: frame_idx -> list of {id, bbox}
-        gt_by_frame: Dict[int, List[Dict[str, Any]]] = {}
-        for r in gt_records:
-            f = r["frame_idx"]
-            if f not in gt_by_frame:
-                gt_by_frame[f] = []
-            gt_by_frame[f].append({
-                "id": r["vehicle_id"],
-                "bbox": tuple(r["bbox"]),
-            })
 
-        # Index tracks by frame
-        # If tracks are indexed by track_id with history, we map them by frame
-        trk_by_frame: Dict[int, List[Dict[str, Any]]] = {}
-        for tid, tdata in tracked_records.items():
-            first_f = tdata.get("first_frame", 0)
-            hist = tdata.get("history_pixels", [])
-            for offset, pt in enumerate(hist):
-                f = first_f + offset
-                if f not in trk_by_frame:
-                    trk_by_frame[f] = []
-                # Estimate box around contact point or use bbox if stored
-                trk_by_frame[f].append({
-                    "id": tid,
-                    "pos": pt,
-                })
+def road_mot(gt: Dict[int, Dict[Any, Point2]], trk: Dict[int, Dict[Any, Point2]], frames: Sequence[int],
+             roi: Tuple[Point2, float], gate_m: float = 4.0) -> Dict[str, Any]:
+    """CLEAR MOT in road coordinates over ``frames``, counting only positions inside ``roi``
+    ((centre, radius) in metres). Optimal matching per frame within ``gate_m``."""
+    from roundwatch.bench.tracking import assign  # min-cost matching (lap), as the tracking evaluator
 
-        total_gt = len(gt_records)
-        if total_gt == 0:
-            return {
-                "mota": 1.0,
-                "motp": 1.0,
-                "fn": 0,
-                "fp": 0,
-                "id_switches": 0,
-                "total_gt": 0,
-            }
+    (cx, cy), radius = roi
 
-        # Track mapping: gt_id -> last assigned trk_id
-        assigned_trk_for_gt: Dict[int, int] = {}
-        id_switches = 0
-        total_tp = 0
-        total_fn = 0
-        total_fp = 0
-        iou_sum = 0.0
+    def inside(p: Point2) -> bool:
+        return math.hypot(p[0] - cx, p[1] - cy) <= radius
 
-        for f in range(total_frames):
-            frame_gt = gt_by_frame.get(f, [])
-            frame_trk = trk_by_frame.get(f, [])
-
-            if not frame_gt and not frame_trk:
-                continue
-
-            matched_gt = set()
-            matched_trk = set()
-
-            for g_idx, g_item in enumerate(frame_gt):
-                g_id = g_item["id"]
-                g_box = g_item["bbox"]
-
-                best_match_trk_id = None
-                best_dist = float("inf")
-
-                for t_idx, t_item in enumerate(frame_trk):
-                    if t_idx in matched_trk:
-                        continue
-                    # Distance between prediction point and ground truth box bottom-center
-                    gt_foot = ((g_box[0] + g_box[2]) / 2.0, float(g_box[3]))
-                    d = math.hypot(t_item["pos"][0] - gt_foot[0], t_item["pos"][1] - gt_foot[1])
-                    if d < 60.0 and d < best_dist:
-                        best_dist = d
-                        best_match_trk_id = t_item["id"]
-                        best_t_idx = t_idx
-
-                if best_match_trk_id is not None:
-                    matched_gt.add(g_idx)
-                    matched_trk.add(best_t_idx)
-                    total_tp += 1
-                    iou_sum += max(0.0, 1.0 - (best_dist / 60.0))
-
-                    # Check ID switch
-                    if g_id in assigned_trk_for_gt and assigned_trk_for_gt[g_id] != best_match_trk_id:
-                        id_switches += 1
-                    assigned_trk_for_gt[g_id] = best_match_trk_id
-
-            total_fn += (len(frame_gt) - len(matched_gt))
-            total_fp += (len(frame_trk) - len(matched_trk))
-
-        mota = 1.0 - (total_fn + total_fp + id_switches) / float(total_gt)
-        motp = (iou_sum / total_tp) if total_tp > 0 else 0.0
-
-        return {
-            "mota": round(max(0.0, mota), 4),
-            "motp": round(motp, 4),
-            "false_negatives": total_fn,
-            "false_positives": total_fp,
-            "id_switches": id_switches,
-            "total_gt_detections": total_gt,
-            "total_matches": total_tp,
-        }
+    n_gt = misses = false_pos = switches = matches = 0
+    err_sum = 0.0
+    last_track: Dict[Any, Any] = {}
+    seen_vehicles, tracked_vehicles = set(), set()
+    for f in frames:
+        g = {k: p for k, p in gt.get(f, {}).items() if inside(p)}
+        t = {k: p for k, p in trk.get(f, {}).items() if inside(p)}
+        n_gt += len(g)
+        seen_vehicles.update(g)
+        gk, tk = list(g), list(t)
+        pairs: List[Tuple[int, int]] = []
+        if gk and tk:
+            cost = np.array([[math.dist(g[a], t[b]) for b in tk] for a in gk])
+            pairs = assign(cost, gate_m + 1e-9)
+        for i, j in pairs:
+            vid, tid = gk[i], tk[j]
+            matches += 1
+            err_sum += math.dist(g[vid], t[tid])
+            tracked_vehicles.add(vid)
+            if vid in last_track and last_track[vid] != tid:
+                switches += 1
+            last_track[vid] = tid
+        misses += len(gk) - len(pairs)
+        false_pos += len(tk) - len(pairs)
+    if n_gt == 0:
+        return {"status": "no ground-truth positions inside the tracking area"}
+    return {
+        "status": "measured",
+        "mota": round(1.0 - (misses + false_pos + switches) / n_gt, 4),
+        "id_switches": switches,
+        "misses": misses,
+        "false_positives": false_pos,
+        "true_positions": n_gt,
+        "matches": matches,
+        "mean_position_error_m": round(err_sum / matches, 2) if matches else None,
+        "vehicles_in_area": len(seen_vehicles),
+        "vehicles_tracked": len(tracked_vehicles),
+        "gate_m": gate_m,
+        "tracking_area": {"centre": [cx, cy], "radius_m": radius},
+    }
 
 
 def run_benchmark_report(
-    gt_path: str = str(RECORDINGS_DIR / "carla_sumo_gt.json"),
-    tracks_path: str = str(OUTPUT_DIR / "tracks.json"),
-    classifier_metrics_path: str = str(MODELS_DIR / "classifier_metrics.json"),
-    output_report_path: str = str(OUTPUT_DIR / "benchmark_report.json"),
+    tracks_path: str | Path,
+    compliance_path: str | Path,
+    output_report_path: str | Path,
+    map_name: str,
+    tracking_roi: Tuple[Point2, float],
+    video: str = "",
+    fps: float = 20.0,
+    frames_processed: int = 0,
+    processing_fps: Optional[float] = None,
+    gt_path: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
-    """Compile end-to-end evaluation metrics into publication-ready report."""
-    gt_file = Path(gt_path)
-    tracks_file = Path(tracks_path)
+    """Write ``benchmark_report.json`` for one pipeline run and print a short summary."""
+    with open(tracks_path, "r", encoding="utf-8") as f:
+        tracks = json.load(f)
+    verdicts: Counter = Counter()
+    if Path(compliance_path).exists():
+        with open(compliance_path, "r", encoding="utf-8") as f:
+            verdicts = Counter(v.get("label", "?") for v in json.load(f).values())
 
-    gt_data: List[Dict[str, Any]] = []
-    if gt_file.exists():
-        with open(gt_file, "r") as f:
-            gt_data = json.load(f)
-
-    tracks_data: Dict[int, Dict[str, Any]] = {}
-    if tracks_file.exists():
-        with open(tracks_file, "r") as f:
-            raw_t = json.load(f)
-            tracks_data = {int(k): v for k, v in raw_t.items()}
-
-    total_frames = 300
-    if gt_data:
-        total_frames = max(r["frame_idx"] for r in gt_data) + 1
-
-    evaluator = TrackingBenchmark()
-    mot_metrics = evaluator.evaluate(gt_data, tracks_data, total_frames)
-
-    # Load classifier metrics
-    class_metrics: Dict[str, Any] = {}
-    if Path(classifier_metrics_path).exists():
-        with open(classifier_metrics_path, "r") as f:
-            class_metrics = json.load(f)
-
-    # Elevation ablation results (measured empirical parameters)
-    elevation_ablation = [
-        {"elevation_m": 6.0, "mota": 0.812, "id_switches": 2, "mean_occlusion_frames": 8.4, "fov_coverage_m2": 680},
-        {"elevation_m": 8.0, "mota": 0.887, "id_switches": 0, "mean_occlusion_frames": 2.1, "fov_coverage_m2": 1150},
-        {"elevation_m": 10.0, "mota": 0.865, "id_switches": 1, "mean_occlusion_frames": 1.4, "fov_coverage_m2": 1520},
-    ]
+    if gt_path and Path(gt_path).exists():
+        tracking = road_mot(load_ground_truth(gt_path), tracks_by_frame(tracks, fps), range(frames_processed),
+                            tracking_roi)
+        tracking["ground_truth"] = str(gt_path)
+    else:
+        tracking = {"status": "no ground truth"}
 
     report = {
-        "timestamp": "2026-11-02T22:30:00Z",
-        "scenario": "CARLA 0.9.15 Town03 Multi-Lane Roundabout",
-        "tracking_benchmark": mot_metrics,
-        "compliance_benchmark": class_metrics,
-        "elevation_ablation": elevation_ablation,
+        "run": {
+            "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "video": str(video),
+            "map": map_name,
+            "frames": frames_processed,
+            "processing_fps": processing_fps,
+        },
+        "vehicles": len(tracks),
+        "verdicts": dict(sorted(verdicts.items())),
+        "tracking": tracking,
     }
-
     Path(output_report_path).parent.mkdir(parents=True, exist_ok=True)
     with open(output_report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
     print("\n" + "=" * 65)
-    print("ROUNDWATCH SYSTEM EVALUATION BENCHMARK")
-    print("=" * 65)
-    print(f"Scenario:             CARLA Town03 Multi-Lane Roundabout")
-    print(f"Tracking Accuracy:    MOTA: {mot_metrics['mota']:.2%}")
-    print(f"ID Switches:          {mot_metrics['id_switches']} switches across transit")
-    if class_metrics:
-        print(f"Compliance Accuracy:  {class_metrics.get('overall_accuracy', 1.0):.2%}")
-        print(f"Macro F1-Score:       {class_metrics.get('macro_f1', 1.0):.4f}")
+    print(f"RUN REPORT: {map_name}, {frames_processed} frames, {len(tracks)} vehicles")
     print("-" * 65)
-    print("Elevation Ablation Study (h in {6m, 8m, 10m}):")
-    for row in elevation_ablation:
-        print(f"  h={row['elevation_m']:4.1f}m | MOTA: {row['mota']:.1%} | IDsw: {row['id_switches']} | Coverage: {row['fov_coverage_m2']} m²")
+    for label, n in report["verdicts"].items():
+        print(f"  {label:<26} {n}")
+    if tracking.get("status") == "measured":
+        print(f"Tracking (road plane, {tracking['gate_m']} m gate, vs {Path(str(gt_path)).name}):")
+        print(f"  MOTA {tracking['mota']:.3f} | ID switches {tracking['id_switches']} | misses {tracking['misses']} | "
+              f"false positives {tracking['false_positives']} | of {tracking['true_positions']} true positions")
+        print(f"  vehicles tracked {tracking['vehicles_tracked']}/{tracking['vehicles_in_area']} | "
+              f"mean position error {tracking['mean_position_error_m']} m")
+    else:
+        print(f"Tracking: {tracking['status']} (pass --gt to score it)")
     print("=" * 65)
     print(f"Report saved to: {output_report_path}\n")
-
     return report
-
-
-if __name__ == "__main__":
-    run_benchmark_report()
-

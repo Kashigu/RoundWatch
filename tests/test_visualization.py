@@ -1,9 +1,10 @@
-"""Unit tests for the AR overlay, the lane map views and the tracking benchmark."""
+"""Unit tests for the AR overlay, the lane map views, the viewer and the pipeline run report."""
+
+import json
 
 import numpy as np
 import pytest
 
-from roundwatch.bench.pipeline_report import TrackingBenchmark
 from roundwatch.compliance.lane_map import load_lane_map
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
@@ -71,25 +72,34 @@ def test_lane_agreement_and_top_down_plot(tmp_path):
     assert png.exists() and png.stat().st_size > 10_000
 
 
-def test_tracking_benchmark_mota_calculation():
-    """Verify CLEAR MOT metrics calculation with known ground-truth and predictions."""
-    evaluator = TrackingBenchmark()
+def test_run_report_scores_tracking_in_road_coordinates():
+    from roundwatch.bench.pipeline_report import road_mot
 
-    # Exact matches -> MOTA = 1.0
-    gt = [
-        {"frame_idx": 0, "vehicle_id": 1, "bbox": [100, 100, 150, 150]},
-        {"frame_idx": 1, "vehicle_id": 1, "bbox": [102, 102, 152, 152]},
-    ]
-    tracks = {
-        1: {
-            "first_frame": 0,
-            "history_pixels": [(125, 150), (127, 152)],
-        }
-    }
+    roi = ((0.0, 0.0), 30.0)
+    gt = {0: {"a": (0.0, 10.0), "b": (10.0, 0.0), "far": (100.0, 0.0)},
+          1: {"a": (0.0, 11.0), "b": (11.0, 0.0)},
+          2: {"a": (0.0, 12.0), "b": (12.0, 0.0)}}
+    trk = {0: {1: (0.5, 10.0), 2: (10.0, 0.5)},
+           1: {1: (0.5, 11.0), 3: (11.0, 0.5)},           # b changes track: one ID switch
+           2: {1: (0.5, 12.0), 9: (-20.0, 0.0)}}          # b missed, a ghost at (-20, 0)
+    m = road_mot(gt, trk, range(3), roi)
+    assert (m["true_positions"], m["matches"], m["misses"], m["false_positives"], m["id_switches"]) == (6, 5, 1, 1, 1)
+    assert m["mota"] == round(1 - 3 / 6, 4)
+    assert m["mean_position_error_m"] == 0.5 and m["vehicles_tracked"] == 2
+    assert road_mot({}, trk, range(3), roi)["status"] != "measured"
 
-    metrics = evaluator.evaluate(gt, tracks, total_frames=2)
-    assert metrics["mota"] >= 0.90
-    assert metrics["id_switches"] == 0
+
+def test_run_report_without_ground_truth_has_no_tracking_number(tmp_path):
+    from roundwatch.bench.pipeline_report import run_benchmark_report
+
+    (tmp_path / "tracks.json").write_text(json.dumps({"1": {"trajectory_road": [[0, 10, 0.0]]}}), encoding="utf-8")
+    (tmp_path / "compliance.json").write_text(json.dumps({"1": {"label": "COMPLIANT_EXIT_1"}}), encoding="utf-8")
+    rep = run_benchmark_report(tmp_path / "tracks.json", tmp_path / "compliance.json", tmp_path / "report.json",
+                               "town03", ((0.0, 0.0), 30.0), frames_processed=1)
+    assert rep["tracking"] == {"status": "no ground truth"}
+    assert rep["verdicts"] == {"COMPLIANT_EXIT_1": 1} and rep["vehicles"] == 1
+    saved = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert "elevation_ablation" not in saved and "compliance_benchmark" not in saved
 
 
 def test_viewer_click_finds_the_vehicle_under_the_cursor():
