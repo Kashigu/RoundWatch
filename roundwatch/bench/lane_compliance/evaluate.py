@@ -4,8 +4,10 @@
     B  rule engine on the perception stack's tracks   -> what the deployed system achieves
 
 Both are scored per vehicle against the *realized* label: what the car actually did, from the
-SUMO lanes logged in the recording (labels.py). The rule engine is
-roundwatch/compliance/geometry.py (RoundaboutGeometry.evaluate_compliance) with the map's geometry.
+SUMO lanes logged in the recording (labels.py). The rule engine (--engine) is
+    lane_map  roundwatch/compliance/lane_rules.py on the map's lane map (default)
+    radius    roundwatch/compliance/geometry.py (RoundaboutGeometry.evaluate_compliance), the old
+              radius thresholds, kept to reproduce the baselines
 
 Setup B matches every fused track to the vehicle it follows (closest on the road, frame by
 frame) and judges each vehicle by its main track. Tracks that follow no vehicle ("ghosts")
@@ -18,6 +20,10 @@ Output:
 Usage:
     python -m roundwatch.bench.lane_compliance.evaluate --recording work/eval/s101__roundabout_2lane__ClearNoon
     python -m roundwatch.bench.lane_compliance.evaluate --recording ... --setups A        # no perception needed
+    python -m roundwatch.bench.lane_compliance.evaluate --recording ... --engine radius   # old rule engine
+
+Report folders are named by perception tag (setup B) or "no_perception", plus "__lane_map" for the
+lane-map engine; the radius engine keeps the original names, so old baselines are not overwritten.
 """
 
 from __future__ import annotations
@@ -42,7 +48,26 @@ from roundwatch.bench.lane_compliance.perceive import PerceptionConfig, parse_re
 from roundwatch.paths import PROJECT_ROOT
 
 CLASSES = (COMPLIANT_EXIT1, COMPLIANT_EXIT2PLUS, INF_OUTER_MISUSE, INF_DIRECT_CUTOFF)
+# Scored by default: direct cutoffs are out of scope for now (work plan, Phase 1.3). The 4-class
+# realized label is still computed and kept in every report row ("true_4class").
+CLASSES_3 = (COMPLIANT_EXIT1, COMPLIANT_EXIT2PLUS, INF_OUTER_MISUSE)
 VIOLATIONS = (INF_OUTER_MISUSE, INF_DIRECT_CUTOFF)
+
+
+def to_3class(label: str, exit_number: Optional[int]) -> str:
+    """A direct cutoff is scored as the compliant label for its exit: the car did use the lanes
+    the other rules ask for. Other labels are unchanged."""
+    if label != INF_DIRECT_CUTOFF:
+        return label
+    return COMPLIANT_EXIT1 if exit_number == 1 else COMPLIANT_EXIT2PLUS
+
+
+def collapse_rows(rows: List[dict]) -> None:
+    """Score rows on 3 classes in place; the 4-class labels stay in true_4class / pred_4class."""
+    for r in rows:
+        r["true_4class"], r["pred_4class"] = r["true"], r["pred"]
+        r["true"] = to_3class(r["true"], r["exit_number"])
+        r["pred"] = to_3class(r["pred"], r.get("inferred_exits"))  # the engine's own exit count, not the truth
 MISSED = "MISSED"  # setup B: no track ever followed the vehicle
 RESULTS_DIR = PROJECT_ROOT / "docs" / "benchmark_results" / "benchmark1"
 
@@ -60,18 +85,31 @@ MATCH_GATE_M = 5.0       # a track follows a vehicle in a frame if within this r
 
 # --- rule engine -----------------------------------------------------------------------------
 
-def make_geometry(map_name: str):
-    from roundwatch.compliance.geometry import RoundaboutGeometry
+ENGINES = ("lane_map", "radius")
+
+
+def make_geometry(map_name: str, engine: str = "lane_map"):
+    """The rule engine for a map: LaneRuleEngine (lane map) or RoundaboutGeometry (radius)."""
     from roundwatch.simulation.maps import get_map
 
-    return RoundaboutGeometry(**get_map(map_name).geometry)
+    if engine == "lane_map":
+        from roundwatch.compliance.lane_rules import LaneRuleEngine
+
+        return LaneRuleEngine.for_map(map_name)
+    if engine == "radius":
+        from roundwatch.compliance.geometry import RoundaboutGeometry
+
+        return RoundaboutGeometry(**get_map(map_name).geometry)
+    raise ValueError(f"Unknown rule engine {engine!r}; choose from {ENGINES}")
 
 
 def inferred_exits(geometry, trajectory: Sequence[Tuple[float, float]]) -> Optional[int]:
-    """Exit count the rule engine derives (same formula as evaluate_compliance)."""
+    """Exit count the rule engine derives."""
     if len(trajectory) < 2:
         return None
-    entry = geometry.identify_leg(*trajectory[0])
+    if hasattr(geometry, "lane_map"):  # LaneRuleEngine
+        return geometry.evaluate(list(trajectory))["features"].get("exit_number")
+    entry = geometry.identify_leg(*trajectory[0])  # RoundaboutGeometry: same formula as evaluate_compliance
     exit_ = geometry.identify_leg(*trajectory[-1])
     n = (exit_ - entry) % geometry.num_legs
     return n or geometry.num_legs
@@ -79,13 +117,17 @@ def inferred_exits(geometry, trajectory: Sequence[Tuple[float, float]]) -> Optio
 
 def judge(geometry, trajectory: Sequence[Tuple[float, float]]) -> Tuple[str, str]:
     """(benchmark label or UNDETERMINED, raw rule-engine label)."""
-    result = geometry.evaluate_compliance(list(trajectory))
+    if hasattr(geometry, "lane_map"):
+        result = geometry.evaluate(list(trajectory))
+    else:
+        result = geometry.evaluate_compliance(list(trajectory))
     return RULE_TO_LABEL.get(result["label"], UNDETERMINED), result["label"]
 
 
 # --- metrics ---------------------------------------------------------------------------------
 
-def score(pairs: Iterable[Tuple[str, str]], ghost_violations: int = 0) -> Dict[str, object]:
+def score(pairs: Iterable[Tuple[str, str]], ghost_violations: int = 0,
+          classes: Sequence[str] = CLASSES) -> Dict[str, object]:
     """Per-vehicle (true, predicted) labels -> coverage, accuracy, per-class and violation metrics.
 
     Recall counts every vehicle of the class, judged or not; precision counts judged
@@ -94,11 +136,11 @@ def score(pairs: Iterable[Tuple[str, str]], ghost_violations: int = 0) -> Dict[s
     """
     pairs = list(pairs)
     n = len(pairs)
-    judged = [(t, p) for t, p in pairs if p in CLASSES]
+    judged = [(t, p) for t, p in pairs if p in classes]
     correct = sum(1 for t, p in pairs if t == p)
 
     per_class = {}
-    for c in CLASSES:
+    for c in classes:
         tp = sum(1 for t, p in pairs if t == c and p == c)
         fp = sum(1 for t, p in pairs if t != c and p == c)
         support = sum(1 for t, _ in pairs if t == c)
@@ -116,7 +158,7 @@ def score(pairs: Iterable[Tuple[str, str]], ghost_violations: int = 0) -> Dict[s
     n_compliant = n - n_violators
     flagged = tp_v + fp_v + ghost_violations
 
-    confusion: Dict[str, Dict[str, int]] = {t: {} for t in CLASSES}
+    confusion: Dict[str, Dict[str, int]] = {t: {} for t in classes}
     for (t, p), count in Counter(pairs).items():
         if t in confusion:
             confusion[t][p] = count
@@ -292,7 +334,11 @@ def exit_accuracy(rows: List[dict]) -> Optional[float]:
 def markdown(report: dict) -> str:
     lines = [f"# Benchmark 1 — {report['recording']}", "",
              f"Scenario `{report['scenario']}` on `{report['map']}`, weather `{report['weather']}`. "
-             f"Perception: `{report.get('perception_tag') or '—'}`.", "",
+             f"Perception: `{report.get('perception_tag') or '—'}`. "
+             f"Rule engine: `{report.get('rule_engine', 'radius')}`. "
+             f"Classes scored: {len(report.get('classes', CLASSES))}"
+             + (" (direct cutoffs out of scope: a true cutoff counts as the compliant label for its exit)"
+                if len(report.get("classes", CLASSES)) == 3 else "") + ".", "",
              f"Vehicles scored: **{report['vehicles_scored']}** (realized labels from the recorded SUMO lanes; "
              f"{report['vehicles_excluded']} excluded because their trip did not finish in the recording). "
              f"Recorded labels match the SUMO dry run for {report['recorded_vs_dry_run_agreement']:.0%} of vehicles.",
@@ -307,17 +353,18 @@ def markdown(report: dict) -> str:
         lines.append(f"| {name} | {fmt(m['coverage'])} | {fmt(m['accuracy'])} | {fmt(m['accuracy_when_judged'])} | "
                      f"{fmt(v['precision'])} | {fmt(v['recall'])} | {v['false_accusations']} "
                      f"({v['false_accusations_from_ghost_tracks']} ghost) | {fmt(s['exit_count_accuracy'])} |")
+    classes = report.get("classes", CLASSES)
     for name, s in report["setups"].items():
         m = s["metrics"]
-        cols = list(CLASSES) + [UNDETERMINED, MISSED]
+        cols = list(classes) + [UNDETERMINED, MISSED]
         lines += ["", f"## {name}", "", "| Class | Support | Precision | Recall |", "|---|---|---|---|"]
-        for c in CLASSES:
+        for c in classes:
             pc = m["per_class"][c]
             lines.append(f"| {c} | {pc['support']} | {pc['precision'] if pc['precision'] is not None else '—'} | "
                          f"{pc['recall'] if pc['recall'] is not None else '—'} |")
         lines += ["", "Confusion (rows: true, columns: predicted)", "",
                   "| true \\ pred | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
-        for t in CLASSES:
+        for t in classes:
             lines.append(f"| {t} | " + " | ".join(str(m["confusion"][t].get(p, 0)) for p in cols) + " |")
         if "tracking" in s:
             tr = s["tracking"]
@@ -328,9 +375,12 @@ def markdown(report: dict) -> str:
 
 
 def evaluate(recording: Path, setups: Sequence[str] = ("A", "B"), perception: Optional[PerceptionConfig] = None,
-             write_docs: bool = True) -> dict:
+             write_docs: bool = True, engine: str = "lane_map", classes: int = 3) -> dict:
+    if classes not in (3, 4):
+        raise ValueError("classes must be 3 or 4")
+    scored = CLASSES_3 if classes == 3 else CLASSES
     rec = load_recording(recording)
-    geometry = make_geometry(rec["map"])
+    geometry = make_geometry(rec["map"], engine)
     labels = recorded_labels(rec)
     truth = {sid: info for sid, info in labels.items() if info["realized_label"] in CLASSES}
     agree = [info["realized_label"] == info["dry_run_label"] for info in labels.values()
@@ -341,6 +391,8 @@ def evaluate(recording: Path, setups: Sequence[str] = ("A", "B"), perception: Op
         "scenario": rec["compiled"]["scenario"],
         "map": rec["map"],
         "weather": rec["meta"].get("weather"),
+        "rule_engine": engine,
+        "classes": list(scored),
         "vehicles_scored": len(truth),
         "vehicles_excluded": len(labels) - len(truth),
         "recorded_vs_dry_run_agreement": round(sum(agree) / len(agree), 3) if agree else 0.0,
@@ -349,19 +401,30 @@ def evaluate(recording: Path, setups: Sequence[str] = ("A", "B"), perception: Op
     }
     if "A" in setups:
         rows = setup_a(rec, truth, geometry)
+        if classes == 3:
+            collapse_rows(rows)
         report["setups"]["A (true positions)"] = {
-            "metrics": score((r["true"], r["pred"]) for r in rows),
+            "metrics": score(((r["true"], r["pred"]) for r in rows), classes=scored),
             "exit_count_accuracy": exit_accuracy(rows), "vehicles": rows}
     if "B" in setups:
         cfg = perception or PerceptionConfig()
         tracks_path = run_perception(recording, cfg)
         rows, stats = setup_b(rec, truth, geometry, tracks_path)
+        if classes == 3:
+            collapse_rows(rows)
+            for g in stats["ghosts"]:  # a ghost "cutoff" is no longer an accusation
+                g["pred"] = to_3class(g["pred"], None)
+            stats["ghost_tracks_flagged_as_violation"] = sum(1 for g in stats["ghosts"] if g["pred"] in VIOLATIONS)
         report["perception_tag"] = cfg.tag
         report["setups"]["B (perceived tracks)"] = {
-            "metrics": score(((r["true"], r["pred"]) for r in rows), stats["ghost_tracks_flagged_as_violation"]),
+            "metrics": score(((r["true"], r["pred"]) for r in rows), stats["ghost_tracks_flagged_as_violation"],
+                             classes=scored),
             "exit_count_accuracy": exit_accuracy(rows), "tracking": stats, "vehicles": rows}
 
-    tag = report.get("perception_tag", "no_perception")
+    # lane_map + 3 classes (the default) -> "__lane_map"; radius + 4 classes keeps the original names
+    suffix = {("lane_map", 3): "__lane_map", ("lane_map", 4): "__lane_map__4class",
+              ("radius", 3): "__3class", ("radius", 4): ""}[(engine, classes)]
+    tag = report.get("perception_tag", "no_perception") + suffix
     out = recording / "benchmark1" / tag
     out.mkdir(parents=True, exist_ok=True)
     md = markdown(report)
@@ -382,11 +445,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--model", default="yolo11s.pt")
     parser.add_argument("--res", default="1280x720")
     parser.add_argument("--imgsz", type=int, default=None)
+    parser.add_argument("--engine", choices=ENGINES, default="lane_map",
+                        help="rule engine: lane_map (lane_rules.py) or radius (old RoundaboutGeometry) (default: %(default)s)")
+    parser.add_argument("--classes", type=int, choices=(3, 4), default=3,
+                        help="3: direct cutoffs out of scope, scored as the compliant label for their exit; "
+                             "4: all classes (default: %(default)s)")
     parser.add_argument("--no-docs", action="store_true", help="Do not copy the report to docs/benchmark_results")
     args = parser.parse_args(argv)
     recording = args.recording if args.recording.is_absolute() else PROJECT_ROOT / args.recording
     cfg = PerceptionConfig(model=args.model, res=parse_res(args.res), imgsz=args.imgsz)
-    evaluate(recording, setups=args.setups, perception=cfg, write_docs=not args.no_docs)
+    evaluate(recording, setups=args.setups, perception=cfg, write_docs=not args.no_docs, engine=args.engine,
+             classes=args.classes)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,46 @@
+# Benchmark 1 — s101__roundabout_oval__ClearNoon
+
+Scenario `s101` on `roundabout_oval`, weather `ClearNoon`. Perception: `yolo11s_1280x720_auto`. Rule engine: `lane_map`. Classes scored: 3 (direct cutoffs out of scope: a true cutoff counts as the compliant label for its exit).
+
+Vehicles scored: **63** (realized labels from the recorded SUMO lanes; 0 excluded because their trip did not finish in the recording). Recorded labels match the SUMO dry run for 100% of vehicles.
+
+## Summary
+
+| Setup | Coverage | Accuracy | Accuracy when judged | Violation precision | Violation recall | False accusations | Exit count correct |
+|---|---|---|---|---|---|---|---|
+| A (true positions) | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0 (0 ghost) | 1.000 |
+| B (perceived tracks) | 0.921 | 0.905 | 0.983 | 1.000 | 0.952 | 0 (0 ghost) | 0.983 |
+
+## A (true positions)
+
+| Class | Support | Precision | Recall |
+|---|---|---|---|
+| COMPLIANT_EXIT1 | 21 | 1.0 | 1.0 |
+| COMPLIANT_EXIT2PLUS | 21 | 1.0 | 1.0 |
+| INF_OUTER_MISUSE | 21 | 1.0 | 1.0 |
+
+Confusion (rows: true, columns: predicted)
+
+| true \ pred | COMPLIANT_EXIT1 | COMPLIANT_EXIT2PLUS | INF_OUTER_MISUSE | UNDETERMINED | MISSED |
+|---|---|---|---|---|---|
+| COMPLIANT_EXIT1 | 21 | 0 | 0 | 0 | 0 |
+| COMPLIANT_EXIT2PLUS | 0 | 21 | 0 | 0 | 0 |
+| INF_OUTER_MISUSE | 0 | 0 | 21 | 0 | 0 |
+
+## B (perceived tracks)
+
+| Class | Support | Precision | Recall |
+|---|---|---|---|
+| COMPLIANT_EXIT1 | 21 | 0.952 | 0.952 |
+| COMPLIANT_EXIT2PLUS | 21 | 1.0 | 0.81 |
+| INF_OUTER_MISUSE | 21 | 1.0 | 0.952 |
+
+Confusion (rows: true, columns: predicted)
+
+| true \ pred | COMPLIANT_EXIT1 | COMPLIANT_EXIT2PLUS | INF_OUTER_MISUSE | UNDETERMINED | MISSED |
+|---|---|---|---|---|---|
+| COMPLIANT_EXIT1 | 20 | 0 | 0 | 1 | 0 |
+| COMPLIANT_EXIT2PLUS | 1 | 17 | 0 | 3 | 0 |
+| INF_OUTER_MISUSE | 0 | 0 | 20 | 0 | 1 |
+
+Tracking: 75 tracks; 62 vehicles followed by a track; 3 split over 2+ tracks; 1 ghost tracks (0 flagged as a violation).

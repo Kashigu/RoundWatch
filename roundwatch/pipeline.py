@@ -2,8 +2,9 @@
 
 Reads a recording with the south and north panes side by side, runs YOLO + BoT-SORT per camera
 and the cross-camera fusion, draws the vehicle IDs, and writes to the output folder:
-``roundwatch_ar_annotated.mp4``, ``tracks.json``, ``compliance_results.json`` (classification is
-dormant: every track is written as COMPLIANT) and ``benchmark_report.json``.
+``roundwatch_ar_annotated.mp4``, ``tracks.json`` (with each vehicle's road-plane trajectory),
+``compliance_results.json`` (lane-rule verdict per vehicle: roundwatch/compliance/lane_rules.py,
+3 classes, direct cutoffs out of scope) and ``benchmark_report.json``.
 
 Usage:
     python -m roundwatch.pipeline                                  # default Town03 recording
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from collections import Counter
 from pathlib import Path
 import time
 from typing import Any, Dict, Optional
@@ -24,9 +26,8 @@ import cv2
 import numpy as np
 
 
-from roundwatch.paths import MODELS_DIR, OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, model_path, project_file
-from roundwatch.compliance.classifier import TrajectoryClassifier
-from roundwatch.compliance.geometry import RoundaboutGeometry
+from roundwatch.paths import MODELS_DIR, OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, project_file
+from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.bench.pipeline_report import run_benchmark_report
 from roundwatch.perception.detector import VehicleDetector
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
@@ -71,7 +72,6 @@ def run_full_pipeline(
     map_name: str = "town03",
     output_dir: str | Path = OUTPUT_DIR,
     yolo_model: str = "yolo11s.pt",
-    classifier_model: str | Path = MODELS_DIR / "compliance_mlp.pt",
     device: str = "cuda:0",
     confidence: float = 0.25,
     imgsz: Optional[int] = None,
@@ -114,7 +114,7 @@ def run_full_pipeline(
     out_path = project_file(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    geom = RoundaboutGeometry(**spec.geometry)
+    rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
 
     # Cross-camera ID fusion on top of per-camera BoT-SORT tracks (no GT, IDs assigned on the fly)
     tracker = DynamicMultiCameraTracker(
@@ -132,10 +132,6 @@ def run_full_pipeline(
     print(f"[Pipeline] Loading {yolo_model} + BoT-SORT (south & north) on {device}...")
     detector_s = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
     detector_n = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
-
-    # Loaded for when classification is enabled; currently every track is written as COMPLIANT.
-    print("[Pipeline] Loading compliance classifier...")
-    classifier = TrajectoryClassifier(model_path=str(model_path(classifier_model)), geometry=geom)
 
     output_video_path = out_path / "roundwatch_ar_annotated.mp4"
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
@@ -243,6 +239,7 @@ def run_full_pipeline(
             "hits": rec["hits"],
             "history_bboxes": bboxes_list,
             "history_pixels": pixels_list,
+            "trajectory_road": [[round(x, 3), round(y, 3), round(t, 3)] for x, y, t in rec["trajectory_road"]],
         }
 
     tracks_json_path = out_path / "tracks.json"
@@ -250,20 +247,18 @@ def run_full_pipeline(
         json.dump(clean_tracks, f, indent=2)
 
     compliance_json_path = out_path / "compliance_results.json"
+    # Lane-rule verdict per vehicle from its fused road-plane trajectory
     clean_compliance = {}
     for tid_str, tinfo in clean_tracks.items():
-        clean_compliance[tid_str] = {
-            "is_compliant": True,
-            "label": "COMPLIANT",
-            "citation": "Circulação em Rotunda (Art. 14.º-A)",
-            "confidence": 0.95,
-            "reason": "Circulação em conformidade com as vias regulamentares.",
-        }
+        res = rules.verdict([(x, y) for x, y, _t in tinfo["trajectory_road"]])
+        clean_compliance[tid_str] = {key: res[key] for key in
+                                     ("is_compliant", "label", "citation", "confidence", "reason", "features")}
     with open(compliance_json_path, "w", encoding="utf-8") as f:
-        json.dump(clean_compliance, f, indent=2)
+        json.dump(clean_compliance, f, indent=2, ensure_ascii=False)
 
+    verdicts = Counter(r["label"] for r in clean_compliance.values())
     print(f"  Tracks Exported:     {tracks_json_path} (Total Vehicles: {len(clean_tracks)})")
-    print(f"  Compliance Exported: {compliance_json_path}")
+    print(f"  Compliance Exported: {compliance_json_path} ({', '.join(f'{k} {n}' for k, n in sorted(verdicts.items()))})")
 
     # Benchmark report
     benchmark_report = run_benchmark_report(
@@ -297,8 +292,6 @@ def main() -> None:
     parser.add_argument("--output-dir", default=rel(OUTPUT_DIR), help="where results are written (default: %(default)s)")
     parser.add_argument("--yolo-model", default="yolo11s.pt",
                         help="YOLO weights; a bare name is looked up in models/ (default: %(default)s)")
-    parser.add_argument("--classifier-model", default=rel(MODELS_DIR / "compliance_mlp.pt"),
-                        help="compliance classifier weights (default: %(default)s)")
     parser.add_argument("--device", default="cuda:0", help="inference device, e.g. cuda:0 or cpu (default: %(default)s)")
     parser.add_argument("--conf", type=float, default=0.25, help="YOLO confidence threshold (default: %(default)s)")
     parser.add_argument("--imgsz", type=int, default=None,
@@ -311,7 +304,6 @@ def main() -> None:
         map_name=args.map_name,
         output_dir=args.output_dir,
         yolo_model=args.yolo_model,
-        classifier_model=args.classifier_model,
         device=args.device,
         confidence=args.conf,
         imgsz=args.imgsz,

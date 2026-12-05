@@ -204,14 +204,17 @@ def _drive(exit_number, radius_at):
     return pts
 
 
+@pytest.mark.parametrize("engine", ["radius", "lane_map"])
 @pytest.mark.parametrize("exit_number, radius_at, expected", [
     (1, lambda f: 20.0, COMPLIANT_EXIT1),
     (2, lambda f: 20.0, INF_OUTER_MISUSE),
     (2, lambda f: 16.0 if f < 0.8 else 20.0, COMPLIANT_EXIT2PLUS),
     (2, lambda f: 16.0, INF_DIRECT_CUTOFF),
 ])
-def test_rule_engine_on_custom_map_geometry(exit_number, radius_at, expected):
-    geometry = make_geometry("roundabout_2lane")
+def test_rule_engine_on_custom_map_geometry(engine, exit_number, radius_at, expected):
+    if engine == "lane_map" and expected == INF_DIRECT_CUTOFF:
+        expected = COMPLIANT_EXIT2PLUS  # cutoffs are out of scope for the lane-map engine (3 classes)
+    geometry = make_geometry("roundabout_2lane", engine)
     trajectory = _drive(exit_number, radius_at)
     assert judge(geometry, trajectory)[0] == expected
     assert inferred_exits(geometry, trajectory) == exit_number

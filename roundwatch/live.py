@@ -15,7 +15,7 @@ import time
 import cv2
 import numpy as np
 
-from roundwatch.paths import MODELS_DIR, configure_sumo_environment, configured_path
+from roundwatch.paths import configure_sumo_environment, configured_path
 
 CARLA_ROOT = configured_path("CARLA_ROOT")
 SUMO_HOME = configure_sumo_environment()
@@ -31,14 +31,16 @@ from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.constants import INVALID_ACTOR_ID
 from sumo_integration.sumo_simulation import SumoSimulation
 
-from roundwatch.compliance.classifier import TrajectoryClassifier
 from roundwatch.compliance.geometry import RoundaboutGeometry
+from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.detector import VehicleDetector
 from roundwatch.perception.homography import RoadwayHomography
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
 from roundwatch.simulation.camera_rig import CameraRig
 from roundwatch.simulation.maps import dress_world, get_map, load_carla_world, load_homographies
 from roundwatch.visualization.ar_overlay import AROverlayEngine
+
+JUDGE_EVERY = 10  # frames between lane-rule verdicts per track (0.5 s at 20 FPS)
 
 
 def ensure_carla_running() -> None:
@@ -155,10 +157,10 @@ def run_live_watch(
         roi_center=spec.tracking_roi[0],
         roi_radius=spec.tracking_roi[1],
     )
-    geom = RoundaboutGeometry(**spec.geometry)
+    geom = RoundaboutGeometry(**spec.geometry)  # AR overlay drawing only (moves to the lane map in Phase 1.4)
     homography_south, homography_north = load_homographies(spec)
 
-    classifier = TrajectoryClassifier(model_path=str(MODELS_DIR / "compliance_mlp.pt"), geometry=geom)
+    rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
     ar_engine_south = AROverlayEngine(geometry=geom, homography=homography_south)
     ar_engine_north = AROverlayEngine(geometry=geom, homography=homography_north)
 
@@ -270,9 +272,11 @@ def run_live_watch(
                     accumulated_tracks[tid] = []
                 accumulated_tracks[tid].append((rx, ry, timestamp))
 
-                if len(accumulated_tracks[tid]) >= 5:
+                # Re-judge every JUDGE_EVERY frames: the lane engine locates every metre of the path
+                n_pts = len(accumulated_tracks[tid])
+                if n_pts >= 5 and (tid not in compliance_results or n_pts % JUDGE_EVERY == 0):
                     pts = [(pt[0], pt[1]) for pt in accumulated_tracks[tid]]
-                    res = classifier.classify_trajectory(pts)
+                    res = rules.verdict(pts)
                     res["raw_trajectory"] = accumulated_tracks[tid]
                     compliance_results[tid] = res
 
