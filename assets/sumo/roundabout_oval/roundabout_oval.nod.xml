@@ -1,0 +1,10 @@
+<nodes>
+    <node id="ring_E" x="168.57" y="-86.73" type="priority"/>
+    <node id="far_E" x="232.58" y="-75.44" type="dead_end"/>
+    <node id="ring_N" x="146.73" y="-71.43" type="priority"/>
+    <node id="far_N" x="135.44" y="-7.42" type="dead_end"/>
+    <node id="ring_W" x="131.58" y="-91.61" type="priority"/>
+    <node id="far_W" x="66.83" y="-97.28" type="dead_end"/>
+    <node id="ring_S" x="153.27" y="-108.57" type="priority"/>
+    <node id="far_S" x="164.56" y="-172.58" type="dead_end"/>
+</nodes>

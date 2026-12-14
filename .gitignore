@@ -36,12 +36,10 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Project generated data & large media
-data/recordings/
-data/mock/*.mp4
-output/
-models/*.pt
-models/*.onnx
+# Everything generated (recordings, datasets, pipeline output, Ultralytics runs): see
+# roundwatch/paths.py. Deleting work/ loses nothing that cannot be re-created.
+work/
+# Model weights live in models/ (only classifier_metrics.json is tracked)
 *.pt
 *.onnx
 
@@ -50,8 +48,5 @@ models/*.onnx
 .coverage
 htmlcov/
 
-# Generated alternative SUMO demands (scripts/record_tracking_dataset.py --route-seed)
-data/sumo/roundabout_2lane/_gen_*
-# Recorded evaluation / training datasets (large)
-data/eval/
-data/yolo_carla/
+# Generated alternative SUMO demands (roundwatch.simulation.record_dataset --route-seed)
+assets/sumo/roundabout_2lane/_gen_*

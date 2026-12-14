@@ -1,0 +1,1525 @@
+{
+  "recording": "s101__roundabout_2lane__ClearNoon",
+  "scenario": "s101",
+  "map": "roundabout_2lane",
+  "weather": "ClearNoon",
+  "vehicles_scored": 63,
+  "vehicles_excluded": 0,
+  "recorded_vs_dry_run_agreement": 1.0,
+  "true_label_counts": {
+    "COMPLIANT_EXIT1": 21,
+    "COMPLIANT_EXIT2PLUS": 21,
+    "INF_OUTER_MISUSE": 21
+  },
+  "setups": {
+    "A (true positions)": {
+      "metrics": {
+        "vehicles": 63,
+        "judged": 63,
+        "coverage": 1.0,
+        "accuracy": 1.0,
+        "accuracy_when_judged": 1.0,
+        "violation": {
+          "violators": 21,
+          "flagged": 21,
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_accusations": 0,
+          "false_accusations_from_ghost_tracks": 0,
+          "false_accusation_rate": 0.0
+        },
+        "per_class": {
+          "COMPLIANT_EXIT1": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "COMPLIANT_EXIT2PLUS": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "INF_OUTER_MISUSE": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "INF_DIRECT_CUTOFF": {
+            "support": 0,
+            "precision": null,
+            "recall": null
+          }
+        },
+        "confusion": {
+          "COMPLIANT_EXIT1": {
+            "COMPLIANT_EXIT1": 21
+          },
+          "COMPLIANT_EXIT2PLUS": {
+            "COMPLIANT_EXIT2PLUS": 21
+          },
+          "INF_OUTER_MISUSE": {
+            "INF_OUTER_MISUSE": 21
+          },
+          "INF_DIRECT_CUTOFF": {}
+        }
+      },
+      "exit_count_accuracy": 1.0,
+      "vehicles": [
+        {
+          "sumo_id": "v001_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 303
+        },
+        {
+          "sumo_id": "v002_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 386
+        },
+        {
+          "sumo_id": "v003_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 421
+        },
+        {
+          "sumo_id": "v004_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 368
+        },
+        {
+          "sumo_id": "v005_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 365
+        },
+        {
+          "sumo_id": "v006_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 597
+        },
+        {
+          "sumo_id": "v007_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 433
+        },
+        {
+          "sumo_id": "v008_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 433
+        },
+        {
+          "sumo_id": "v009_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 313
+        },
+        {
+          "sumo_id": "v010_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 500
+        },
+        {
+          "sumo_id": "v011_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 452
+        },
+        {
+          "sumo_id": "v012_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 308
+        },
+        {
+          "sumo_id": "v013_N_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 514
+        },
+        {
+          "sumo_id": "v014_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 462
+        },
+        {
+          "sumo_id": "v015_E_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 384
+        },
+        {
+          "sumo_id": "v016_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 766
+        },
+        {
+          "sumo_id": "v017_W_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 433
+        },
+        {
+          "sumo_id": "v018_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 366
+        },
+        {
+          "sumo_id": "v019_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 400
+        },
+        {
+          "sumo_id": "v020_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 505
+        },
+        {
+          "sumo_id": "v021_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 348
+        },
+        {
+          "sumo_id": "v022_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 322
+        },
+        {
+          "sumo_id": "v023_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 308
+        },
+        {
+          "sumo_id": "v024_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 559
+        },
+        {
+          "sumo_id": "v025_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 411
+        },
+        {
+          "sumo_id": "v026_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 534
+        },
+        {
+          "sumo_id": "v027_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 326
+        },
+        {
+          "sumo_id": "v028_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 342
+        },
+        {
+          "sumo_id": "v029_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 472
+        },
+        {
+          "sumo_id": "v030_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 381
+        },
+        {
+          "sumo_id": "v031_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 380
+        },
+        {
+          "sumo_id": "v032_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 383
+        },
+        {
+          "sumo_id": "v033_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 575
+        },
+        {
+          "sumo_id": "v034_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 413
+        },
+        {
+          "sumo_id": "v035_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 442
+        },
+        {
+          "sumo_id": "v036_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 586
+        },
+        {
+          "sumo_id": "v037_N_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 434
+        },
+        {
+          "sumo_id": "v038_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 324
+        },
+        {
+          "sumo_id": "v039_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 344
+        },
+        {
+          "sumo_id": "v040_W_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 553
+        },
+        {
+          "sumo_id": "v041_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 651
+        },
+        {
+          "sumo_id": "v042_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 326
+        },
+        {
+          "sumo_id": "v043_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 326
+        },
+        {
+          "sumo_id": "v044_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 357
+        },
+        {
+          "sumo_id": "v045_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 408
+        },
+        {
+          "sumo_id": "v046_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 660
+        },
+        {
+          "sumo_id": "v047_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 468
+        },
+        {
+          "sumo_id": "v048_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 375
+        },
+        {
+          "sumo_id": "v049_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 323
+        },
+        {
+          "sumo_id": "v050_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 481
+        },
+        {
+          "sumo_id": "v051_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 375
+        },
+        {
+          "sumo_id": "v052_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 563
+        },
+        {
+          "sumo_id": "v053_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 479
+        },
+        {
+          "sumo_id": "v054_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 498
+        },
+        {
+          "sumo_id": "v055_W_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 421
+        },
+        {
+          "sumo_id": "v056_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 369
+        },
+        {
+          "sumo_id": "v057_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 370
+        },
+        {
+          "sumo_id": "v058_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 363
+        },
+        {
+          "sumo_id": "v059_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 384
+        },
+        {
+          "sumo_id": "v060_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 565
+        },
+        {
+          "sumo_id": "v061_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "points": 354
+        },
+        {
+          "sumo_id": "v062_S_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "points": 422
+        },
+        {
+          "sumo_id": "v063_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "points": 379
+        }
+      ]
+    },
+    "B (perceived tracks)": {
+      "metrics": {
+        "vehicles": 63,
+        "judged": 63,
+        "coverage": 1.0,
+        "accuracy": 1.0,
+        "accuracy_when_judged": 1.0,
+        "violation": {
+          "violators": 21,
+          "flagged": 21,
+          "precision": 1.0,
+          "recall": 1.0,
+          "false_accusations": 0,
+          "false_accusations_from_ghost_tracks": 0,
+          "false_accusation_rate": 0.0
+        },
+        "per_class": {
+          "COMPLIANT_EXIT1": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "COMPLIANT_EXIT2PLUS": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "INF_OUTER_MISUSE": {
+            "support": 21,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "INF_DIRECT_CUTOFF": {
+            "support": 0,
+            "precision": null,
+            "recall": null
+          }
+        },
+        "confusion": {
+          "COMPLIANT_EXIT1": {
+            "COMPLIANT_EXIT1": 21
+          },
+          "COMPLIANT_EXIT2PLUS": {
+            "COMPLIANT_EXIT2PLUS": 21
+          },
+          "INF_OUTER_MISUSE": {
+            "INF_OUTER_MISUSE": 21
+          },
+          "INF_DIRECT_CUTOFF": {}
+        }
+      },
+      "exit_count_accuracy": 1.0,
+      "tracking": {
+        "tracks": 86,
+        "vehicles_with_a_track": 63,
+        "vehicles_split_over_2plus_tracks": 3,
+        "ghost_tracks": 11,
+        "ghost_tracks_flagged_as_violation": 0,
+        "ghosts": [
+          {
+            "track": 7,
+            "points": 33,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 11,
+            "points": 66,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 18,
+            "points": 54,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 24,
+            "points": 87,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 30,
+            "points": 295,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 47,
+            "points": 29,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 61,
+            "points": 269,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 72,
+            "points": 253,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 83,
+            "points": 25,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 85,
+            "points": 35,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          },
+          {
+            "track": 86,
+            "points": 30,
+            "pred": "UNDETERMINED",
+            "rule_label": "TRANSIT_INCOMPLETE"
+          }
+        ]
+      },
+      "vehicles": [
+        {
+          "sumo_id": "v001_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 1,
+          "points": 133,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v002_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 2,
+          "points": 200,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v003_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 2,
+          "main_track": 3,
+          "points": 265,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v004_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 6,
+          "points": 174,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v005_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 8,
+          "points": 150,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v006_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 9,
+          "points": 457,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v007_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 12,
+          "points": 262,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v008_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 2,
+          "main_track": 15,
+          "points": 129,
+          "fragments_10plus_frames": 2
+        },
+        {
+          "sumo_id": "v009_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 13,
+          "points": 143,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v010_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 2,
+          "main_track": 14,
+          "points": 364,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v011_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 16,
+          "points": 251,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v012_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 20,
+          "points": 167,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v013_N_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 23,
+          "points": 275,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v014_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 22,
+          "points": 326,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v015_E_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 21,
+          "points": 199,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v016_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 25,
+          "points": 605,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v017_W_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 26,
+          "points": 230,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v018_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 27,
+          "points": 179,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v019_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 32,
+          "points": 94,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v020_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 29,
+          "points": 303,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v021_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 28,
+          "points": 180,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v022_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 31,
+          "points": 112,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v023_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 33,
+          "points": 164,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v024_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 35,
+          "points": 391,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v025_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 34,
+          "points": 255,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v026_N_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 36,
+          "points": 396,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v027_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 38,
+          "points": 122,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v028_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 40,
+          "points": 164,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v029_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 41,
+          "points": 209,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v030_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 42,
+          "points": 189,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v031_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 43,
+          "points": 229,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v032_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 44,
+          "points": 214,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v033_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 46,
+          "points": 340,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v034_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 48,
+          "points": 202,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v035_E_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 49,
+          "points": 228,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v036_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 50,
+          "points": 333,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v037_N_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 51,
+          "points": 221,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v038_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 52,
+          "points": 141,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v039_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 53,
+          "points": 98,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v040_W_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 2,
+          "main_track": 55,
+          "points": 388,
+          "fragments_10plus_frames": 2
+        },
+        {
+          "sumo_id": "v041_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 2,
+          "main_track": 54,
+          "points": 490,
+          "fragments_10plus_frames": 2
+        },
+        {
+          "sumo_id": "v042_W_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 58,
+          "points": 136,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v043_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 56,
+          "points": 125,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v044_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 59,
+          "points": 157,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v045_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 57,
+          "points": 253,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v046_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 60,
+          "points": 464,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v047_W_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 62,
+          "points": 237,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v048_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 63,
+          "points": 191,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v049_E_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 65,
+          "points": 169,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v050_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 67,
+          "points": 333,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v051_S_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 68,
+          "points": 150,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v052_S_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 2,
+          "main_track": 69,
+          "points": 360,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v053_E_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 70,
+          "points": 317,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v054_E_exit3_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 73,
+          "points": 321,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v055_W_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 74,
+          "points": 235,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v056_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 2,
+          "main_track": 75,
+          "points": 229,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v057_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 77,
+          "points": 194,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v058_S_exit2_COMPLIANT_EXIT2PLUS",
+          "true": "COMPLIANT_EXIT2PLUS",
+          "pred": "COMPLIANT_EXIT2PLUS",
+          "rule_label": "COMPLIANT_EXIT_2PLUS",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 81,
+          "points": 94,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v059_N_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 78,
+          "points": 245,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v060_W_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 80,
+          "points": 397,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v061_N_exit1_COMPLIANT_EXIT1",
+          "true": "COMPLIANT_EXIT1",
+          "pred": "COMPLIANT_EXIT1",
+          "rule_label": "COMPLIANT_EXIT_1",
+          "exit_number": 1,
+          "inferred_exits": 1,
+          "tracks": 1,
+          "main_track": 82,
+          "points": 110,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v062_S_exit3_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 3,
+          "inferred_exits": 3,
+          "tracks": 1,
+          "main_track": 79,
+          "points": 248,
+          "fragments_10plus_frames": 1
+        },
+        {
+          "sumo_id": "v063_S_exit2_INF_OUTER_MISUSE",
+          "true": "INF_OUTER_MISUSE",
+          "pred": "INF_OUTER_MISUSE",
+          "rule_label": "INFRACTION_OUTER_MISUSE",
+          "exit_number": 2,
+          "inferred_exits": 2,
+          "tracks": 1,
+          "main_track": 84,
+          "points": 226,
+          "fragments_10plus_frames": 1
+        }
+      ]
+    }
+  },
+  "perception_tag": "yolo11s_1280x720_auto"
+}

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from src.compliance.geometry import RoundaboutGeometry
-from src.perception.tracker import pixel_to_road_ray
-from src.simulation.maps import MAPS, get_map, homography_from_pose
+from roundwatch.compliance.geometry import RoundaboutGeometry
+from roundwatch.perception.tracker import pixel_to_road_ray
+from roundwatch.simulation.maps import MAPS, get_map, homography_from_pose
 
 
 def test_unknown_map_raises():
@@ -32,9 +32,10 @@ def test_pose_homography_matches_ray_projection():
         assert abs(got[0] - exp[0]) < 0.1 and abs(got[1] - exp[1]) < 0.1
 
 
-def test_roundabout_2lane_lane_rules_in_network():
+@pytest.mark.parametrize("name", ["roundabout_2lane", "roundabout_oval"])
+def test_generated_roundabout_lane_rules_in_network(name):
     """Entry right lane -> outer ring lane, left -> inner; exits only from the outer lane."""
-    net = ET.parse(get_map("roundabout_2lane").sumo_cfg.replace(".sumocfg", ".net.xml")).getroot()
+    net = ET.parse(get_map(name).sumo_net).getroot()
     conns = {(c.get("from"), c.get("fromLane"), c.get("to"), c.get("toLane"))
              for c in net.iter("connection") if not c.get("from").startswith(":")}
     assert ("in_E", "0", "ring_EN", "0") in conns
@@ -61,7 +62,7 @@ def test_scenery_markings_follow_lane_borders():
     import math
 
     sumolib = pytest.importorskip("sumolib")
-    from src.simulation.scenery import DASH, _offset_polyline, _sample, marking_polylines
+    from roundwatch.simulation.scenery import DASH, _offset_polyline, _sample, marking_polylines
 
     net = sumolib.net.readNet(get_map("roundabout_2lane").sumo_cfg.replace(".sumocfg", ".net.xml"))
     lines = marking_polylines(net, (14.0, 18.0, 22.0))
@@ -72,3 +73,34 @@ def test_scenery_markings_follow_lane_borders():
     assert _offset_polyline([(0.0, 0.0), (10.0, 0.0)], 1.75)[0] == pytest.approx((0.0, -1.75))
     pts = list(_sample([(0.0, 0.0), (12.0, 0.0)], 1.0, dash=(3.0, 3.0)))
     assert len(pts) == 6 and all(p[0] < 3.0 or 6.0 <= p[0] < 9.0 for p, _ in pts)
+
+
+def test_scenery_ring_outline_follows_the_oval():
+    """The oval's island edge is drawn around its own centre, 3.5 m inside the ellipse centreline."""
+    import math
+
+    from roundwatch.simulation.scenery import RingOutline
+
+    ring = RingOutline(**get_map("roundabout_oval").extra["ring"])
+    edge = ring.curve(-ring.lane_w, n=720)
+    radii = [math.hypot(x - 150.0, y + 90.0) for x, y in edge]
+    assert min(radii) == pytest.approx(17.0 - 3.5, abs=0.1)
+    assert max(radii) == pytest.approx(21.5 - 3.5, abs=0.1)
+    circle = RingOutline.from_radii((14.0, 18.0, 22.0)).curve(-4.0)
+    assert all(math.hypot(*p) == pytest.approx(14.0, abs=0.01) for p in circle)
+
+
+def test_builder_designs_match_the_registry():
+    """The oval map's MapSpec numbers come from the builder's design."""
+    import sys
+
+    sys.path.insert(0, "tools")
+    from build_roundabout_2lane import DESIGNS
+
+    d, spec = DESIGNS["roundabout_oval"], get_map("roundabout_oval")
+    ring = spec.extra["ring"]
+    assert (ring["centre"], ring["semi_axes"], ring["rotation_deg"], ring["lane_w"]) == \
+        (d.centre, d.semi_axes, d.rotation_deg, d.ring_lane_w)
+    assert spec.geometry["center"] == (d.centre[0], -d.centre[1])
+    assert [leg.name for leg in spec.legs] == [name for name, _ in d.legs]
+    assert spec.geometry["leg_angles"] == [(-ang) % 360.0 for _, ang in d.legs]

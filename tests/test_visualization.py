@@ -1,45 +1,117 @@
-"""Unit Tests for AR Overlay Visualization & Evaluation Benchmark."""
+"""Unit tests for the AR overlay, the lane map views, the viewer and the pipeline run report."""
+
+import json
 
 import numpy as np
 import pytest
 
-from src.compliance.geometry import RoundaboutGeometry
-from src.evaluation.benchmark import TrackingBenchmark
-from src.perception.homography import RoadwayHomography
-from src.visualization.ar_overlay import AROverlayEngine
+from roundwatch.compliance.lane_map import load_lane_map
+from roundwatch.compliance.lane_rules import LaneRuleEngine
+from roundwatch.perception.camera import PinholeCamera
+from roundwatch.simulation.maps import get_map
+from roundwatch.visualization.ar_overlay import AROverlayEngine
+from roundwatch.visualization.lane_map_view import draw_lane_map, lane_agreement, plot_top_down
 
 
-def test_ar_overlay_corridor_generation():
-    """Verify AR corridor generation and polygon projection."""
-    geom = RoundaboutGeometry()
-    homography = RoadwayHomography()
-    engine = AROverlayEngine(geometry=geom, homography=homography)
-
-    corridor = engine.generate_legal_corridor_road(entry_leg=0, exit_leg=1, num_pts=20)
-    assert len(corridor) == 20
-
-    poly = engine.generate_corridor_polygon(corridor)
-    assert len(poly) > 0
-    assert poly.shape[1] == 2
+@pytest.fixture(scope="module")
+def two_lane_south():
+    lane_map = load_lane_map("roundabout_2lane")
+    return lane_map, AROverlayEngine(lane_map, PinholeCamera.from_pose(get_map("roundabout_2lane").cam_south))
 
 
-def test_tracking_benchmark_mota_calculation():
-    """Verify CLEAR MOT metrics calculation with known ground-truth and predictions."""
-    evaluator = TrackingBenchmark()
+def test_ar_corridors_follow_the_lane_map(two_lane_south):
+    lane_map, engine = two_lane_south
+    path = engine.legal_corridor_road("E", "W")
+    assert len(path) > 20
+    polys = engine.corridor_polygons(path)
+    assert polys and all(p.ndim == 2 and p.shape[1] == 2 for p in polys)
+    # The corridor is on the road in front of the camera: some of it lands inside the image
+    inside = np.concatenate(polys)
+    assert ((inside[:, 0] >= 0) & (inside[:, 0] < 1280) & (inside[:, 1] >= 0) & (inside[:, 1] < 720)).any()
 
-    # Exact matches -> MOTA = 1.0
-    gt = [
-        {"frame_idx": 0, "vehicle_id": 1, "bbox": [100, 100, 150, 150]},
-        {"frame_idx": 1, "vehicle_id": 1, "bbox": [102, 102, 152, 152]},
-    ]
+
+def test_ar_overlay_draws_green_and_red_corridors(two_lane_south):
+    lane_map, engine = two_lane_south
+    rules = LaneRuleEngine(lane_map)
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    # Outer lane all the way to the 2nd exit: misuse -> legal corridor (green) and driven path (red)
+    driven = rules.legal_path("E", "N")  # any road path will do for the red corridor
+    result = {"is_compliant": False, "features": {"entry_leg": "E", "exit_leg": "W", "exit_number": 2}}
+    out = engine.draw_corridors(frame.copy(), result, driven)
+    assert out[..., 1].max() > 0 and out[..., 2].max() > 0  # green and red channels touched
+    compliant = engine.draw_corridors(frame.copy(), {**result, "is_compliant": True})
+    assert compliant[..., 2].max() < out[..., 2].max()       # no red corridor for a compliant car
+    assert not engine.draw_corridors(frame.copy(), {"is_compliant": True, "features": {}}).any()
+
+
+def test_render_overlay_with_the_lane_map_layer(two_lane_south):
+    lane_map, engine = two_lane_south
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    engine.show_lane_map = True
+    try:
+        out = engine.render_overlay(frame, [{"track_id": 1, "bbox": [10, 10, 50, 50]}], {}, selected_track_id=None)
+    finally:
+        engine.show_lane_map = False
+    assert out.shape == frame.shape and out.any()
+    assert draw_lane_map(frame, lane_map, engine.camera).any()
+
+
+def test_lane_agreement_and_top_down_plot(tmp_path):
+    lane_map = load_lane_map("roundabout_2lane")
+    outer = next(ln for ln in lane_map.lanes if ln.zone == "ring" and ln.lane_from_inside == 1 and not ln.is_connection)
+    mid = outer.centreline.interpolate(0.5, normalized=True)
+    frames = [{"vehicles": [
+        {"x": mid.x, "y": mid.y, "sumo_edge": outer.lane_id.rsplit("_", 1)[0], "sumo_lane": int(outer.lane_id.rsplit("_", 1)[1])},
+        {"x": 0.0, "y": 0.0, "sumo_edge": outer.lane_id.rsplit("_", 1)[0], "sumo_lane": int(outer.lane_id.rsplit("_", 1)[1])},
+        {"x": 500.0, "y": 500.0, "sumo_edge": "elsewhere", "sumo_lane": 0},
+    ]}]
+    res = lane_agreement(lane_map, frames)
+    assert res["stats"]["ring_positions"] == 2 and res["stats"]["ring_lane_agreement"] == 0.5
+    assert res["wrong"] == [(0.0, 0.0)] and len(res["points"]) == 3
+    png = plot_top_down(lane_map, tmp_path / "top.png", res["points"], res["wrong"])
+    assert png.exists() and png.stat().st_size > 10_000
+
+
+def test_run_report_scores_tracking_in_road_coordinates():
+    from roundwatch.bench.pipeline_report import road_mot
+
+    roi = ((0.0, 0.0), 30.0)
+    gt = {0: {"a": (0.0, 10.0), "b": (10.0, 0.0), "far": (100.0, 0.0)},
+          1: {"a": (0.0, 11.0), "b": (11.0, 0.0)},
+          2: {"a": (0.0, 12.0), "b": (12.0, 0.0)}}
+    trk = {0: {1: (0.5, 10.0), 2: (10.0, 0.5)},
+           1: {1: (0.5, 11.0), 3: (11.0, 0.5)},           # b changes track: one ID switch
+           2: {1: (0.5, 12.0), 9: (-20.0, 0.0)}}          # b missed, a ghost at (-20, 0)
+    m = road_mot(gt, trk, range(3), roi)
+    assert (m["true_positions"], m["matches"], m["misses"], m["false_positives"], m["id_switches"]) == (6, 5, 1, 1, 1)
+    assert m["mota"] == round(1 - 3 / 6, 4)
+    assert m["mean_position_error_m"] == 0.5 and m["vehicles_tracked"] == 2
+    assert road_mot({}, trk, range(3), roi)["status"] != "measured"
+
+
+def test_run_report_without_ground_truth_has_no_tracking_number(tmp_path):
+    from roundwatch.bench.pipeline_report import run_benchmark_report
+
+    (tmp_path / "tracks.json").write_text(json.dumps({"1": {"trajectory_road": [[0, 10, 0.0]]}}), encoding="utf-8")
+    (tmp_path / "compliance.json").write_text(json.dumps({"1": {"label": "COMPLIANT_EXIT_1"}}), encoding="utf-8")
+    rep = run_benchmark_report(tmp_path / "tracks.json", tmp_path / "compliance.json", tmp_path / "report.json",
+                               "town03", ((0.0, 0.0), 30.0), frames_processed=1)
+    assert rep["tracking"] == {"status": "no ground truth"}
+    assert rep["verdicts"] == {"COMPLIANT_EXIT_1": 1} and rep["vehicles"] == 1
+    saved = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert "elevation_ablation" not in saved and "compliance_benchmark" not in saved
+
+
+def test_viewer_click_finds_the_vehicle_under_the_cursor():
+    from roundwatch.visualization.viewer import vehicle_at
+
     tracks = {
-        1: {
-            "first_frame": 0,
-            "history_pixels": [(125, 150), (127, 152)],
-        }
+        1: {"first_frame": 10, "last_frame": 12, "history_bboxes": [[0, 0, 0, 0], [100, 100, 200, 160], [110, 100, 210, 160]]},
+        2: {"first_frame": 11, "last_frame": 11, "history_bboxes": [[1500, 300, 1600, 360]]},
     }
-
-    metrics = evaluator.evaluate(gt, tracks, total_frames=2)
-    assert metrics["mota"] >= 0.90
-    assert metrics["id_switches"] == 0
-
+    assert vehicle_at(tracks, 11, 150, 130) == 1
+    assert vehicle_at(tracks, 11, 1550, 330) == 2          # north pane: video pixels, no rescaling
+    assert vehicle_at(tracks, 11, 220, 170) == 1           # within the 25 px margin
+    assert vehicle_at(tracks, 11, 800, 500) is None
+    assert vehicle_at(tracks, 10, 0, 0) is None            # placeholder box before the track was seen
+    assert vehicle_at(tracks, 13, 150, 130) is None        # track over

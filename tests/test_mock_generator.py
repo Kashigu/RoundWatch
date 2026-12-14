@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 import pytest
-from src.simulation.mock_generator import MockRoundaboutGenerator, run_generator
+from roundwatch.simulation.mock_generator import MockRoundaboutGenerator, run_generator
 
 
 def test_mock_generator_coordinate_transformation():

@@ -1,11 +1,13 @@
-"""Unit Tests for Trajectory Compliance Engine & AI Classifier."""
+"""Unit tests for the rule-based compliance geometry and the trajectory feature extractor.
+
+The classifier wrapper (TrajectoryClassifier) has no test: it is replaced by the route model in
+Phase 3 of the work plan, which brings its own tests.
+"""
 
 import numpy as np
-import pytest
 
-from src.compliance.classifier import ComplianceMLP, TrajectoryClassifier
-from src.compliance.feature_extractor import TrajectoryFeatureExtractor
-from src.compliance.geometry import RoundaboutGeometry
+from roundwatch.compliance.feature_extractor import TrajectoryFeatureExtractor
+from roundwatch.compliance.geometry import RoundaboutGeometry
 
 
 def test_roundabout_geometry_zone_classification():
@@ -51,17 +53,4 @@ def test_compliance_rule_evaluation():
     res_misuse = geom.evaluate_compliance(traj_outer_misuse, entry_leg=0, exit_leg=3)
     assert res_misuse["is_compliant"] is False
     assert res_misuse["label"] == "INFRACTION_OUTER_MISUSE"
-
-
-def test_ai_classifier_inference():
-    """Verify neural model / classifier inference wrapper returns valid probabilities."""
-    classifier = TrajectoryClassifier(model_path="models/compliance_mlp.pt")
-    theta = np.linspace(0, np.pi / 2, 30)
-    traj = [(-6.4 + float(19.0 * np.cos(t)), 61.0 + float(19.0 * np.sin(t))) for t in theta]
-
-    res = classifier.classify_trajectory(traj)
-    assert "is_compliant" in res
-    assert "label" in res
-    assert "citation" in res
-    assert res["label"] in classifier.CLASSES
 

@@ -6,11 +6,11 @@ import pytest
 
 
 def test_configs_exist_and_are_valid():
-    default_cfg = Path("configs/default.yaml")
-    roundabout_cfg = Path("configs/roundabout.yaml")
+    default_cfg = Path("assets/configs/default.yaml")
+    roundabout_cfg = Path("assets/configs/roundabout.yaml")
 
-    assert default_cfg.exists(), "configs/default.yaml missing"
-    assert roundabout_cfg.exists(), "configs/roundabout.yaml missing"
+    assert default_cfg.exists(), "assets/configs/default.yaml missing"
+    assert roundabout_cfg.exists(), "assets/configs/roundabout.yaml missing"
 
     with open(default_cfg, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -29,12 +29,12 @@ def test_configs_exist_and_are_valid():
 
 
 def test_package_imports():
-    import src
-    import src.simulation
-    import src.perception
-    import src.compliance
-    import src.visualization
-    import src.evaluation
+    import roundwatch
+    import roundwatch.simulation
+    import roundwatch.perception
+    import roundwatch.compliance
+    import roundwatch.visualization
+    import roundwatch.bench
 
-    assert src.__version__ == "0.1.0"
+    assert roundwatch.__version__ == "0.1.0"
 
