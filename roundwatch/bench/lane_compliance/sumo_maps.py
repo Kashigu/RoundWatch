@@ -218,7 +218,11 @@ def compile_scenario(scenario: Scenario, adapter: MapAdapter, out_dir: Path | No
     ])
     (out_dir / "routes.rou.xml").write_text(routes_xml, encoding="utf-8")
 
-    net_rel = Path(os.path.relpath(adapter.net_file, out_dir)).as_posix()
+    try:
+        net_rel = Path(os.path.relpath(adapter.net_file, out_dir)).as_posix()
+    except ValueError:
+        # Cross-drive output folders (e.g. C:\Temp vs E:\RoundWatch on Windows) cannot use a relative path.
+        net_rel = adapter.net_file.resolve().as_posix()
     end = scenario.end_time + drain_s
     cfg = out_dir / "scenario.sumocfg"
     cfg.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
