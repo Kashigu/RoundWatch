@@ -6,7 +6,7 @@ tracker_type: botsort
 track_high_thresh: 0.25  # first-stage association threshold (matches the detector confidence used so far)
 track_low_thresh: 0.10   # second-stage (low-score) association threshold
 new_track_thresh: 0.30   # min confidence to start a new track
-track_buffer: 40         # frames a lost track is kept (2 s @ 20 FPS) - covers short occlusions
+track_buffer: 60         # frames a lost track is kept (2.0 s @ 30 FPS / 3.0 s @ 20 FPS) - covers occlusions
 match_thresh: 0.80       # association cost threshold
 fuse_score: true         # fuse detection score with IoU
 

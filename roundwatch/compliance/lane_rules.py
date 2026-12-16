@@ -110,10 +110,11 @@ class LaneRuleEngine:
 
     def legs_and_exit_number(self, locs: Sequence[LanePosition]) -> Tuple[Optional[str], Optional[str], Optional[int]]:
         entry = next((p.leg for p in locs if p.zone == "entry"), None)
-        exit_ = next((p.leg for p in reversed(locs) if p.zone == "exit"), None)
-        if entry is None:
-            first_ring = next((p for p in locs if p.zone == "ring"), None)
-            entry = self._nearest_entry_leg(first_ring.ring_angle) if first_ring else None
+        first_ring_idx = next((i for i, p in enumerate(locs) if p.zone == "ring"), None)
+        if entry is None and first_ring_idx is not None:
+            entry = self._nearest_entry_leg(locs[first_ring_idx].ring_angle)
+        search_exit = locs[first_ring_idx + 1:] if first_ring_idx is not None else locs
+        exit_ = next((p.leg for p in reversed(search_exit) if p.zone == "exit"), None)
         if entry is None or exit_ is None:
             return entry, exit_, None
         return entry, exit_, self.lane_map.exit_number(entry, exit_)

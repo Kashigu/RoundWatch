@@ -151,11 +151,13 @@ def run_live_watch(
     tracker = DynamicMultiCameraTracker(
         cam_pos_south, cam_rot_south,
         cam_pos_north, cam_rot_north,
-        max_age_frames=40,
+        max_age_frames=int(round(2.0 * fps)),
         min_hits=2,
         roi_center=spec.tracking_roi[0],
         roi_radius=spec.tracking_roi[1],
+        min_confirm_disp_m=1.8,
     )
+    judge_every = max(1, int(round(0.5 * fps)))
     rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
     # AR corridors from the lane map, projected with each camera's pose ('L' toggles the lane-map layer)
     ar_engine_south = AROverlayEngine(rules.lane_map, PinholeCamera.from_pose(spec.cam_south, 1280, 720, 90.0))
@@ -172,26 +174,27 @@ def run_live_watch(
     step = 0
     selected_id: Optional[int] = None
     last_active_tracks: List[Dict[str, Any]] = []
+    last_pane_w = 1280
 
     def on_mouse(event: int, x: int, y: int, flags: int, param: Any) -> None:
         nonlocal selected_id
         if event == cv2.EVENT_LBUTTONDOWN:
             vx, vy = x, y  # OpenCV already gives video pixels, whatever the window size
             clicked = None
+            best_d = float("inf")
             for trk in last_active_tracks:
                 tid = trk["id"]
-                # Check South bounding box
+                boxes = []
                 if trk.get("active_s"):
-                    bx = trk["active_s"]
-                    if (bx[0] - 25 <= vx <= bx[2] + 25) and (bx[1] - 25 <= vy <= bx[3] + 25):
-                        clicked = tid
-                        break
-                # Check North bounding box
+                    boxes.append(trk["active_s"])
                 if trk.get("active_n"):
                     bx = trk["active_n"]
-                    if (bx[0] + 1280 - 25 <= vx <= bx[2] + 1280 + 25) and (bx[1] - 25 <= vy <= bx[3] + 25):
-                        clicked = tid
-                        break
+                    boxes.append((bx[0] + last_pane_w, bx[1], bx[2] + last_pane_w, bx[3]))
+                for bx in boxes:
+                    if (bx[0] - 25 <= vx <= bx[2] + 25) and (bx[1] - 25 <= vy <= bx[3] + 25):
+                        d = (vx - (bx[0] + bx[2]) / 2.0) ** 2 + (vy - (bx[1] + bx[3]) / 2.0) ** 2
+                        if d < best_d:
+                            clicked, best_d = tid, d
             if clicked is not None:
                 selected_id = None if selected_id == clicked else clicked
             else:
@@ -243,6 +246,7 @@ def run_live_watch(
 
             pane_w = frame_s.shape[1]
             height = frame_s.shape[0]
+            last_pane_w = pane_w
 
             # 1. YOLO detection + BoT-SORT tracking per camera
             tracks_s_local = detector_s.track(frame_s)
@@ -268,13 +272,18 @@ def run_live_watch(
                     accumulated_tracks[tid] = []
                 accumulated_tracks[tid].append((rx, ry, timestamp))
 
-                # Re-judge every JUDGE_EVERY frames: the lane engine locates every metre of the path
+                # Re-judge every ~0.5 s (or every 5 frames for the clicked car so blue flips right at exit)
                 n_pts = len(accumulated_tracks[tid])
-                if n_pts >= 5 and (tid not in compliance_results or n_pts % JUDGE_EVERY == 0):
+                interval = 5 if tid == selected_id else judge_every
+                if n_pts >= 5 and (tid not in compliance_results or n_pts % interval == 0):
                     pts = [(pt[0], pt[1]) for pt in accumulated_tracks[tid]]
                     res = rules.verdict(pts)
                     res["raw_trajectory"] = accumulated_tracks[tid]
                     compliance_results[tid] = res
+
+            selected_traj = accumulated_tracks.get(selected_id) if selected_id is not None else None
+            if selected_id is not None and selected_id in compliance_results and selected_traj is not None:
+                compliance_results[selected_id]["raw_trajectory"] = selected_traj
 
             # 4. Prepare active tracks for South & North AR overlay engines
             tracks_s = []
@@ -310,6 +319,7 @@ def run_live_watch(
                 selected_track_id=selected_id,
                 frame_idx=step,
                 timestamp=timestamp,
+                selected_trajectory=selected_traj,
             )
             annotated_n = ar_engine_north.render_overlay(
                 frame=frame_n,
@@ -318,6 +328,7 @@ def run_live_watch(
                 selected_track_id=selected_id,
                 frame_idx=step,
                 timestamp=timestamp,
+                selected_trajectory=selected_traj,
             )
 
             # Watermark panes with unified tracking information
@@ -352,6 +363,8 @@ def run_live_watch(
             if key in (ord("l"), ord("L")):
                 for engine in (ar_engine_south, ar_engine_north):
                     engine.show_lane_map = not engine.show_lane_map
+            elif key in (ord("c"), ord("C")):
+                selected_id = None
 
             step += 1
             # Maintain 20 FPS real-time clock
