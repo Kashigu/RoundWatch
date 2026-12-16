@@ -30,7 +30,7 @@ Circle at (0, 0): island < 20 m, inner 20–24, middle 24–28, outer 28–32 m.
 entries (lane k feeds ring lane k). Legs N and S have 2-lane entries: the right lane feeds the outer
 ring lane, the left lane the middle or inner lane. Exits are 1 lane, from the outer ring lane only.
 Lane connections are explicit (`.con.xml`). The cameras are at the usual height, pitch and FOV
-(11.5 m, −28°, 90°) on the N and S splitter islands, 40 m from the centre.
+(12.0 m, −29°, 90°) on the N and S splitter islands, 40 m from the centre.
 
 ## Lane rules tested
 

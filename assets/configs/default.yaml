@@ -27,15 +27,15 @@ camera:
     cam_perimeter_south:
       type: "lamp_pole"
       description: "South Highway Light Pole on splitter island (BP_HighwayLight_multiple_2)"
-      position: [0.71, -26.2, 11.5] # [x, y, z] in meters (1.5m forward to clear light fixture)
-      rotation: [-28.0, 88.0, 0.0] # [pitch, yaw, roll] in degrees
+      position: [0.71, -26.2, 12.0] # [x, y, z] in meters (1.5m forward to clear light fixture)
+      rotation: [-29.0, 88.0, 0.0] # [pitch, yaw, roll] in degrees
       image_size: [1920, 1080] # [width, height]
       fov: 90.0
     cam_perimeter_north:
       type: "lamp_pole"
       description: "North Highway Light Pole on splitter island (BP_HighwayLight_multiple3)"
-      position: [-2.31, 27.2, 11.5] # [x, y, z] in meters (1.5m forward to clear light fixture)
-      rotation: [-28.0, -80.0, 0.0]
+      position: [-2.31, 27.2, 12.0] # [x, y, z] in meters (1.5m forward to clear light fixture)
+      rotation: [-29.0, -80.0, 0.0]
       image_size: [1920, 1080]
       fov: 90.0
   height_ablation_levels: [10.0, 12.0, 14.0]

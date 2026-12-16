@@ -26,7 +26,7 @@ def test_projection_inverts_the_ray_cast(name, which, pose, size):
 
 
 def test_points_behind_the_camera_are_clipped():
-    pose = MAPS["roundabout_2lane"].cam_south  # (0, -30, 11.5), looking towards +y
+    pose = MAPS["roundabout_2lane"].cam_south  # (0, -30, 12.0), looking towards +y
     cam = PinholeCamera.from_pose(pose)
     assert cam.project_point(0.0, 0.0) is not None          # the roundabout centre is in view
     assert cam.project_point(0.0, -60.0) is None            # 30 m behind the pole
