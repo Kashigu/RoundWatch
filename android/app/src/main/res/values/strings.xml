@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RoundWatch</string>
+    <string name="sample_data">Dados de exemplo, gravados no simulador</string>
+
+    <string name="roundabout_circular">Circular</string>
+    <string name="roundabout_oval">Oval</string>
+    <string name="roundabout_town03">Town03</string>
+    <string name="roundabout_title">Rotunda %1$s</string>
+
+    <plurals name="infractions_count">
+        <item quantity="one">%d infração</item>
+        <item quantity="other">%d infrações</item>
+    </plurals>
+    <plurals name="vehicles_count">
+        <item quantity="one">em %d veículo</item>
+        <item quantity="other">em %d veículos</item>
+    </plurals>
+    <string name="filter_all">Todos %1$d</string>
+    <string name="filter_infractions">Infrações %1$d</string>
+    <string name="filter_to_review">Por rever %1$d</string>
+    <string name="filter_rejected">Rejeitadas %1$d</string>
+    <string name="filter_compliant">Cumprem %1$d</string>
+    <string name="filter_not_judged">Sem veredicto %1$d</string>
+    <string name="empty_list">Nenhum veículo com este filtro.</string>
+
+    <string name="vehicle_title">%1$s #%2$d</string>
+    <string name="entered_by">Entrou por %1$s</string>
+    <string name="class_car">Carro</string>
+    <string name="class_motorcycle">Mota</string>
+    <string name="class_bus">Autocarro</string>
+    <string name="class_truck">Camião</string>
+    <string name="class_unknown">Veículo</string>
+    <string name="label_exit_1">Saiu na 1.ª saída pela via da direita</string>
+    <string name="label_exit_2plus">Usou a via interior até à saída anterior</string>
+    <string name="label_outer_misuse">Circulou indevidamente na via da direita</string>
+    <string name="label_direct_cutoff">Saiu diretamente da via interior</string>
+    <string name="label_not_judged">Percurso incompleto</string>
+    <string name="verdict_compliant">Cumpre</string>
+    <string name="verdict_infraction">Infração</string>
+    <string name="verdict_confirmed">Infração confirmada</string>
+    <string name="verdict_rejected">Infração rejeitada</string>
+    <string name="verdict_not_judged">Sem veredicto</string>
+
+    <string name="confirm">Confirmar</string>
+    <string name="reject">Rejeitar</string>
+    <string name="review_question">O sistema acertou nesta infração?</string>
+    <string name="review_undo">Toca outra vez no mesmo botão para anular.</string>
+
+    <string name="stats">Estatísticas</string>
+    <string name="review_totals">Confirmadas %1$d · Por rever %2$d · Rejeitadas %3$d\nAs rejeitadas não contam.</string>
+    <string name="by_entry">Infrações por entrada</string>
+    <string name="no_vehicles">Sem veículos</string>
+    <plurals name="entry_value">
+        <item quantity="one">%1$d em %2$d veículo</item>
+        <item quantity="other">%1$d em %2$d veículos</item>
+    </plurals>
+    <string name="over_time">Infrações ao longo da gravação</string>
+    <string name="time_caption">Cada coluna é %1$s.</string>
+    <string name="step_seconds">%1$d segundos</string>
+    <plurals name="step_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <string name="step_hour">1 hora</string>
+
+    <string name="north">Norte</string>
+    <string name="south">Sul</string>
+    <string name="east">Este</string>
+    <string name="west">Oeste</string>
+
+    <string name="details_not_judged">A entrada ou a saída da rotunda não foi vista, por isso não há veredicto.</string>
+    <string name="map_description">Mapa da rotunda vista de cima, com o caminho do veículo</string>
+    <string name="legend_driven">Caminho feito</string>
+    <string name="legend_legal">Caminho correto</string>
+    <string name="legend_cameras">1 e 2 são as câmaras. Só as infrações têm vídeo.</string>
+    <string name="legend_cameras_video">1 e 2 são as câmaras. O vídeo indica qual está a filmar.</string>
+    <string name="entry">Entrada</string>
+    <string name="exit">Saída</string>
+    <string name="exit_value">%1$s (%2$d.ª saída)</string>
+    <string name="seen_at">Hora na gravação</string>
+    <string name="not_seen">Não vista</string>
+    <string name="law">Regra aplicada</string>
+    <string name="clip_error">Não foi possível abrir o vídeo.</string>
+    <string name="play">Reproduzir</string>
+    <string name="pause">Pausa</string>
+    <string name="video_position">Posição no vídeo</string>
+    <string name="back">Voltar</string>
+</resources>

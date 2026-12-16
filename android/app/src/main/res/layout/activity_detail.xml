@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        app:navigationContentDescription="@string/back"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:subtitleTextAppearance="?attr/textAppearanceBodyMedium"
+        app:titleTextAppearance="?attr/textAppearanceTitleLarge"
+        tools:subtitle="Rotunda Circular"
+        tools:title="Carro #3" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/clip_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <!-- Fixed 16:9: a VideoView with no height never creates its surface, so it never opens the video -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <VideoView
+                        android:id="@+id/video"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        app:layout_constraintDimensionRatio="16:9"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="8dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/play_pause"
+                        style="@style/Widget.Material3.Button.IconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/pause"
+                        app:icon="@drawable/ic_pause"
+                        app:iconTint="?attr/colorPrimary" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/slider"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/video_position"
+                        android:valueFrom="0"
+                        android:valueTo="1"
+                        app:trackColorInactive="?attr/colorOutline" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/clip_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="8dp"
+                android:text="@string/clip_error"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/verdict"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="8dp"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:textStyle="bold"
+                tools:text="Infração" />
+
+            <TextView
+                android:id="@+id/description"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="2dp"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                tools:text="Circulou indevidamente na via da direita" />
+
+            <LinearLayout
+                android:id="@+id/review_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="12dp">
+
+                <TextView
+                    android:id="@+id/review_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="@string/review_question" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/review_buttons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:singleSelection="true">
+
+                    <Button
+                        android:id="@+id/confirm"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/confirm" />
+
+                    <Button
+                        android:id="@+id/reject"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/reject" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+            </LinearLayout>
+
+            <pt.roundwatch.app.RoundaboutView
+                android:id="@+id/map"
+                android:layout_width="match_parent"
+                android:layout_height="280dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/map_frame"
+                android:contentDescription="@string/map_description" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="10dp">
+
+                <TextView
+                    android:id="@+id/legend_driven"
+                    style="@style/Legend"
+                    android:text="@string/legend_driven"
+                    app:drawableStartCompat="@drawable/legend_dot" />
+
+                <TextView
+                    android:id="@+id/legend_legal"
+                    style="@style/Legend"
+                    android:text="@string/legend_legal"
+                    app:drawableStartCompat="@drawable/legend_dot" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/legend_cameras"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="16dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                tools:text="@string/legend_cameras_video" />
+
+            <LinearLayout style="@style/FactRow">
+
+                <TextView
+                    style="@style/FactName"
+                    android:text="@string/entry" />
+
+                <TextView
+                    android:id="@+id/entry_value"
+                    style="@style/FactValue"
+                    tools:text="Este" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/FactRow">
+
+                <TextView
+                    style="@style/FactName"
+                    android:text="@string/exit" />
+
+                <TextView
+                    android:id="@+id/exit_value"
+                    style="@style/FactValue"
+                    tools:text="Sul (3.ª saída)" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/FactRow">
+
+                <TextView
+                    style="@style/FactName"
+                    android:text="@string/seen_at" />
+
+                <TextView
+                    android:id="@+id/time_value"
+                    style="@style/FactValue"
+                    tools:text="0:07" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/citation_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/law"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <TextView
+                    android:id="@+id/citation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    tools:text="Código da Estrada, Art. 14.º-A" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#9CC2F5</color>
+    <color name="on_primary">#072A57</color>
+    <color name="selected">#1F3B60</color>
+    <color name="on_selected">#DCE9FB</color>
+    <color name="background">#101317</color>
+    <color name="on_background">#E6EAEF</color>
+    <color name="on_background_soft">#A3ADB9</color>
+    <color name="outline">#3B444F</color>
+
+    <color name="compliant">#81C995</color>
+    <color name="infraction">#F28B82</color>
+    <color name="not_judged">#A3ADB9</color>
+
+    <color name="map_background">#1B2026</color>
+    <color name="map_road">#3C4652</color>
+    <color name="map_line">#66727F</color>
+    <color name="legal_path">#3F8C57</color>
+    <color name="map_badge">#E6EAEF</color>
+    <color name="map_badge_text">#101317</color>
+</resources>

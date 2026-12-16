@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The three arrows of the roundabout sign -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6"
+        android:pathData="M49.16,34.59A20,20 0 0,0 34.01,53.30M39.61,67.89A20,20 0 0,0 63.39,71.66M73.23,59.51A20,20 0 0,0 64.60,37.04" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M26.52,53.04L35.73,62.13L41.51,53.56zM66.91,78.28L70.18,65.76L59.87,65.04zM68.57,30.68L56.09,34.11L60.62,43.40z" />
+</vector>

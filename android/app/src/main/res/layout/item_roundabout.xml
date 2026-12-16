@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.Material3.CardView.Outlined"
+    android:layout_width="116dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="8dp"
+    android:checkable="true"
+    app:cardBackgroundColor="@color/roundabout_card"
+    app:cardCornerRadius="8dp"
+    app:cardForegroundColor="@android:color/transparent"
+    app:checkedIcon="@null"
+    app:strokeColor="@color/roundabout_stroke"
+    app:strokeWidth="2dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <pt.roundwatch.app.RoundaboutView
+            android:id="@+id/map"
+            android:layout_width="match_parent"
+            android:layout_height="84dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            tools:text="Circular" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
