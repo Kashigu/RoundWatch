@@ -34,6 +34,7 @@ import json
 import math
 import os
 import queue
+import random
 import time
 from pathlib import Path
 from typing import NamedTuple
@@ -342,6 +343,7 @@ def _spawn_new_vehicles(sumo_sim, carla_sim, world, sumo_to_carla_id: dict, head
         # vTypes like "vehicle.audi.tt__outer_misuse" (roundwatch/bench/lane_compliance) carry a
         # behaviour suffix; the CARLA blueprint is the part before "__".
         sumo_actor_for_blueprint = sumo_actor._replace(type_id=sumo_actor.type_id.split("__", 1)[0])
+        random.seed(sumo_id)  # the bridge picks a random colour: give a car the same one in every recording
         vehicle_blueprint = BridgeHelper.get_carla_blueprint(sumo_actor_for_blueprint, False)
         carla_id = INVALID_ACTOR_ID
         if vehicle_blueprint is not None:

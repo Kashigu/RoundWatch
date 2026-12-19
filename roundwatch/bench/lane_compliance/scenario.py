@@ -53,7 +53,7 @@ LANES = ("outer", "inner")
 
 # CARLA blueprints and how often they appear. Behaviour is independent of the model, so a
 # classifier can never learn "this car model is the violator".
-# Models whose blinkers are visible on camera (work/blinkers/blinker_models.md): the default.
+# Models whose blinkers are visible on camera (docs/blinkers/blinker_models.md): the default.
 BLINKER_MODELS: Dict[str, float] = {
     "vehicle.ford.crown": 3,
     "vehicle.nissan.patrol_2021": 3,
