@@ -32,6 +32,15 @@ CARLA_RIGHT_BLINKER = 16
 CARLA_LEFT_BLINKER = 32
 CARLA_HEADLIGHTS = CARLA_POSITION | CARLA_LOW_BEAM
 
+# SUMO vehicle parameter (<param key=... value="no"/> in the routes file) for a car that never
+# shows its blinkers; written by roundwatch/bench/lane_compliance/sumo_maps.py, read by the recorder.
+USES_BLINKER_PARAM = "uses_blinker"
+
+
+def uses_blinker_from_param(value: Optional[str]) -> bool:
+    """The parameter's value as read from SUMO ("" when the car has none): only "no" turns blinkers off."""
+    return (value or "").strip().lower() != "no"
+
 
 def blinker_side(sumo_signals: Optional[int]) -> Optional[str]:
     """Which blinker SUMO has on: "left", "right", "both" (hazards or both bits) or None."""

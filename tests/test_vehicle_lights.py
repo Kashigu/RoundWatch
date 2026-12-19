@@ -30,3 +30,11 @@ def test_light_state_clears_blinkers_that_went_off():
 def test_vehicle_without_blinkers_shows_none_but_keeps_brake():
     sig = vl.SUMO_BLINKER_RIGHT | vl.SUMO_BRAKELIGHT
     assert vl.carla_light_state(0, sig, blinkers=False) == vl.CARLA_BRAKE
+
+
+def test_uses_blinker_param_only_no_turns_blinkers_off():
+    assert vl.uses_blinker_from_param("no") is False
+    assert vl.uses_blinker_from_param(" No ") is False
+    assert vl.uses_blinker_from_param("") is True  # SUMO returns "" when the car has no such parameter
+    assert vl.uses_blinker_from_param(None) is True
+    assert vl.uses_blinker_from_param("yes") is True

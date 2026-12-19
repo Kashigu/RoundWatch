@@ -11,10 +11,12 @@ Output (default work/eval/<map>/):
     meta.json                            map, camera poses, resolution, fps
 
 FRAME FORMAT: {"frame": i, "t": s, "vehicles": [{"sumo_id", "carla_id", "type", "x", "y", "z", "yaw",
-               "sumo_edge", "sumo_lane", "signals", "blinker", "blinker_shown",
+               "sumo_edge", "sumo_lane", "signals", "blinker", "blinker_shown", "uses_blinker",
                "south": {"vis_box": [x1,y1,x2,y2], "vis_px": n, "full_box": [...]} | null, "north": ...}]}
               signals: SUMO's signal bits; blinker: the blinker SUMO has on ("left"/"right"/"both"/null);
-              blinker_shown: what CARLA renders (null unless --vehicle-signals sumo)
+              blinker_shown: what CARLA renders (null unless --vehicle-signals sumo, and always null for a
+              car that doesn't use its blinkers); uses_blinker: false for cars marked uses_blinker=no in
+              the scenario's vehicles.csv (they drive the same, but never show a blinker)
 
 Usage (CARLA server running):
     python -m roundwatch.simulation.record_dataset --seconds 90
@@ -51,7 +53,8 @@ import build_roundabout_2lane as route_builder  # tools/, for --route-seed
 
 from roundwatch.simulation.conditions import make_weather, needs_headlights, weather_to_dict
 from roundwatch.simulation.maps import MAPS, dress_world, get_map, load_carla_world
-from roundwatch.simulation.vehicle_lights import CARLA_HEADLIGHTS, blinker_side, carla_light_state
+from roundwatch.simulation.vehicle_lights import (CARLA_HEADLIGHTS, USES_BLINKER_PARAM, blinker_side,
+                                                  carla_light_state, uses_blinker_from_param)
 
 # Constants
 CARLA_HOST, CARLA_PORT = "127.0.0.1", 2000
@@ -374,15 +377,36 @@ def _move_vehicles(sumo_sim, carla_sim, sumo_to_carla_id: dict) -> None:
             carla_id, BridgeHelper.get_carla_transform(sumo_actor.transform, sumo_actor.extent), None)
 
 
-def _show_sumo_lights(sumo_sim, world, sumo_to_carla_id: dict, base_light_bits: int, light_bits_sent: dict) -> dict:
+def _read_uses_blinker(uses_blinker: dict, sumo_to_carla_id: dict) -> dict:
+    """sumo id -> whether the car shows its blinkers, for every car in the simulation.
+
+    Read once per car from its SUMO parameter (``uses_blinker``, set by the scenario compiler); cars
+    without the parameter use their blinkers. Returns a new dict (the argument itself is not changed).
+    """
+    updated = {}
+    for sumo_id in sumo_to_carla_id:
+        if sumo_id in uses_blinker:
+            updated[sumo_id] = uses_blinker[sumo_id]
+            continue
+        try:
+            updated[sumo_id] = uses_blinker_from_param(traci.vehicle.getParameter(sumo_id, USES_BLINKER_PARAM))
+        except traci.exceptions.TraCIException:
+            updated[sumo_id] = True
+    return updated
+
+
+def _show_sumo_lights(sumo_sim, world, sumo_to_carla_id: dict, uses_blinker: dict, base_light_bits: int,
+                      light_bits_sent: dict) -> dict:
     """Copy SUMO's blinkers and brake lights onto the CARLA cars (only lights that changed are sent).
 
-    ``light_bits_sent`` is carla id -> the light bits last sent; returns it updated with what was sent
-    now (the argument itself is not changed).
+    Cars with ``uses_blinker`` False get the brake lights but never a blinker. ``light_bits_sent`` is
+    carla id -> the light bits last sent; returns it updated with what was sent now (the argument
+    itself is not changed).
     """
     light_bits_sent = dict(light_bits_sent)
     for sumo_id, carla_id in sumo_to_carla_id.items():
-        light_bits = carla_light_state(base_light_bits, sumo_sim.get_actor(sumo_id).signals)
+        light_bits = carla_light_state(base_light_bits, sumo_sim.get_actor(sumo_id).signals,
+                                       blinkers=uses_blinker.get(sumo_id, True))
         if light_bits_sent.get(carla_id) == light_bits:
             continue
         carla_vehicle = world.get_actor(carla_id)
@@ -392,8 +416,9 @@ def _show_sumo_lights(sumo_sim, world, sumo_to_carla_id: dict, base_light_bits: 
     return light_bits_sent
 
 
-def _read_sumo_state(sumo_sim, sumo_to_carla_id: dict, blinkers_shown: bool) -> dict:
-    """sumo id -> {"lane": (edge, lane index) or None, "signals": SUMO signal bits, "blinker_shown": side or None}."""
+def _read_sumo_state(sumo_sim, sumo_to_carla_id: dict, uses_blinker: dict, blinkers_shown: bool) -> dict:
+    """sumo id -> {"lane": (edge, lane index) or None, "signals": SUMO signal bits,
+    "blinker_shown": side CARLA shows or None, "uses_blinker": bool}."""
     sumo_state = {}
     for sumo_id in sumo_to_carla_id:
         signal_bits = int(sumo_sim.get_actor(sumo_id).signals)
@@ -401,8 +426,10 @@ def _read_sumo_state(sumo_sim, sumo_to_carla_id: dict, blinkers_shown: bool) -> 
             lane = (traci.vehicle.getRoadID(sumo_id), traci.vehicle.getLaneIndex(sumo_id))
         except traci.exceptions.TraCIException:
             lane = None
+        car_uses_blinker = uses_blinker.get(sumo_id, True)
         sumo_state[sumo_id] = {"lane": lane, "signals": signal_bits,
-                               "blinker_shown": blinker_side(signal_bits) if blinkers_shown else None}
+                               "blinker_shown": blinker_side(signal_bits) if blinkers_shown and car_uses_blinker else None,
+                               "uses_blinker": car_uses_blinker}
     return sumo_state
 
 
@@ -441,7 +468,7 @@ def _vehicle_records(world, sumo_to_carla_id: dict, cameras: dict, images: dict,
                   "yaw": round(vehicle_transform.rotation.yaw, 2),
                   "sumo_edge": edge, "sumo_lane": lane_index,
                   "signals": signal_bits, "blinker": blinker_side(signal_bits),
-                  "blinker_shown": state.get("blinker_shown")}
+                  "blinker_shown": state.get("blinker_shown"), "uses_blinker": state.get("uses_blinker")}
         for name in cameras:
             record[name] = _camera_entry(full_boxes[name].get(carla_id), visible_boxes[name].get(carla_id))
         records.append(record)
@@ -483,6 +510,7 @@ def _record(args: argparse.Namespace, world, carla_sim, sumo_sim, cameras: dict,
     sumo_to_carla_id: dict = {}
     matcher = InstanceMatcher()
     light_bits_sent: dict = {}  # carla id -> last light bits sent to CARLA
+    uses_blinker: dict = {}  # sumo id -> whether the car shows its blinkers (vehicles.csv uses_blinker)
     base_light_bits = CARLA_HEADLIGHTS if headlights else 0
     show_signals = args.vehicle_signals == "sumo"
     # What we read from SUMO at a step is rendered by CARLA on the *next* tick (poses and lights set
@@ -506,10 +534,11 @@ def _record(args: argparse.Namespace, world, carla_sim, sumo_sim, cameras: dict,
             sumo_to_carla_id = _spawn_new_vehicles(sumo_sim, carla_sim, world, sumo_to_carla_id, headlights)
             sumo_to_carla_id = _remove_finished_vehicles(sumo_sim, carla_sim, sumo_to_carla_id)
             _move_vehicles(sumo_sim, carla_sim, sumo_to_carla_id)
+            uses_blinker = _read_uses_blinker(uses_blinker, sumo_to_carla_id)
             if show_signals:
-                light_bits_sent = _show_sumo_lights(sumo_sim, world, sumo_to_carla_id, base_light_bits,
-                                                    light_bits_sent)
-            sumo_state_now = _read_sumo_state(sumo_sim, sumo_to_carla_id, blinkers_shown=show_signals)
+                light_bits_sent = _show_sumo_lights(sumo_sim, world, sumo_to_carla_id, uses_blinker,
+                                                    base_light_bits, light_bits_sent)
+            sumo_state_now = _read_sumo_state(sumo_sim, sumo_to_carla_id, uses_blinker, blinkers_shown=show_signals)
             sumo_state_rendered, sumo_state_prev = sumo_state_prev, sumo_state_now
 
             images = {name: camera.read(world_frame) for name, camera in cameras.items()}
