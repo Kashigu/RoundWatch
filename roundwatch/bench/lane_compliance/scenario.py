@@ -53,15 +53,19 @@ LANES = ("outer", "inner")
 
 # CARLA blueprints and how often they appear. Behaviour is independent of the model, so a
 # classifier can never learn "this car model is the violator".
-# Models whose blinkers are visible on camera (docs/blinkers/blinker_models.md): the default.
+# Models whose blinkers show well in the recordings: the default.
 BLINKER_MODELS: Dict[str, float] = {
     "vehicle.ford.crown": 3,
     "vehicle.nissan.patrol_2021": 3,
     "vehicle.lincoln.mkz_2020": 3,
     "vehicle.chevrolet.impala": 3,
+}
+# Also the models whose lamps are only seen now and then; blinker recordings 201 and 202 used these.
+ALL_BLINKER_MODELS: Dict[str, float] = {
+    **BLINKER_MODELS,
     "vehicle.mercedes.coupe_2020": 3,
     "vehicle.audi.etron": 3,
-    "vehicle.mercedes.sprinter": 1,  # van: the only larger vehicle with visible blinkers
+    "vehicle.mercedes.sprinter": 1,  # van: the only larger vehicle that blinks
 }
 # The models s101 and s102 were generated with; most render no blinkers.
 ORIGINAL_MODELS: Dict[str, float] = {
@@ -73,7 +77,8 @@ ORIGINAL_MODELS: Dict[str, float] = {
     "vehicle.carlamotors.carlacola": 1,
     "vehicle.yamaha.yzf": 1,
 }
-MODEL_SETS: Dict[str, Dict[str, float]] = {"blinker": BLINKER_MODELS, "original": ORIGINAL_MODELS}
+MODEL_SETS: Dict[str, Dict[str, float]] = {"blinker": BLINKER_MODELS, "blinker_all": ALL_BLINKER_MODELS,
+                                          "original": ORIGINAL_MODELS}
 DEFAULT_MODELS = BLINKER_MODELS
 DEFAULT_LABEL_WEIGHTS: Dict[str, float] = {label: 1.0 for label in LABELS}
 DEFAULT_NO_BLINKER_SHARE = 0.5  # share of cars that never show their blinkers
@@ -288,7 +293,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--no-blinker-share", type=float, default=DEFAULT_NO_BLINKER_SHARE,
                         help="share of cars that never show their blinkers (0-1)")
     parser.add_argument("--models", choices=sorted(MODEL_SETS), default="blinker",
-                        help="car models: blinker (visible blinkers, default) or original (as in s101/s102)")
+                        help="car models: blinker (clearly visible blinkers, default), blinker_all (adds three whose "
+                             "lamps rarely show) or original (as in s101/s102)")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args(argv)
     scenario = generate_scenario(args.name, args.seed, duration_s=args.duration, mean_headway_s=args.headway,

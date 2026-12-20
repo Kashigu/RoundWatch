@@ -28,14 +28,14 @@ from sumo_integration.bridge_helper import BridgeHelper
 from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.constants import INVALID_ACTOR_ID
 
+from roundwatch.bench.lane_compliance.scenario import BLINKER_MODELS
 from roundwatch.simulation.maps import MAPS, get_map
 from roundwatch.simulation.vehicle_lights import CARLA_HEADLIGHTS
 
 # Constants
 DEFAULT_SUMO_CFG = "assets/scenarios/s101/roundabout_2lane/scenario.sumocfg"
-# models with clearly visible blinkers (blinker_models.md); passenger cars get one of these
-BLINKER_CAR_MODELS = ["vehicle.ford.crown", "vehicle.nissan.patrol_2021", "vehicle.lincoln.mkz_2020",
-                      "vehicle.chevrolet.impala", "vehicle.mercedes.coupe_2020", "vehicle.audi.etron"]
+# passenger cars get one of the models with clearly visible blinkers
+BLINKER_CAR_MODELS = list(BLINKER_MODELS)
 BLINKER_TRUCK_MODEL = "vehicle.mercedes.sprinter"  # the only larger vehicle with visible blinkers
 WINDOW_NAME = "RoundWatch blinker preview (q to quit)"
 PREVIEW_SCALE = 0.5  # each 1920x1080 camera shown at 960x540
