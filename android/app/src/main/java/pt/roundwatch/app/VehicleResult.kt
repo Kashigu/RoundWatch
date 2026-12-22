@@ -42,9 +42,9 @@ data class VehicleResult(
 
 /** Reads the two JSON files that roundwatch/pipeline.py writes to work/output/. */
 object ResultsParser {
-    fun parse(complianceJson: String, tracksJson: String): List<VehicleResult> {
-        val compliance = JSONObject(complianceJson)
-        val tracks = JSONObject(tracksJson)
+    fun parse(complianceJson: String, tracksJson: String) = parse(JSONObject(complianceJson), JSONObject(tracksJson))
+
+    fun parse(compliance: JSONObject, tracks: JSONObject): List<VehicleResult> {
         return compliance.keys().asSequence().map { id ->
             val result = compliance.getJSONObject(id)
             val features = result.optJSONObject("features") ?: JSONObject()

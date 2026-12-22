@@ -28,63 +28,43 @@
             android:orientation="vertical"
             android:paddingBottom="24dp">
 
-            <LinearLayout
-                android:id="@+id/clip_group"
+            <!-- The infraction's image (16:9, like the cameras) -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/snapshot_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:visibility="gone"
                 tools:visibility="visible">
 
-                <!-- Fixed 16:9: a VideoView with no height never creates its surface, so it never opens the video -->
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
+                <ImageView
+                    android:id="@+id/snapshot"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:background="#000000"
+                    android:contentDescription="@string/snapshot_description"
+                    android:scaleType="fitCenter"
+                    app:layout_constraintDimensionRatio="16:9"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-                    <VideoView
-                        android:id="@+id/video"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        app:layout_constraintDimensionRatio="16:9"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <ProgressBar
+                    android:id="@+id/snapshot_loading"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="8dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/play_pause"
-                        style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:contentDescription="@string/pause"
-                        app:icon="@drawable/ic_pause"
-                        app:iconTint="?attr/colorPrimary" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/slider"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:contentDescription="@string/video_position"
-                        android:valueFrom="0"
-                        android:valueTo="1"
-                        app:trackColorInactive="?attr/colorOutline" />
-                </LinearLayout>
-            </LinearLayout>
+                    app:layout_constraintBottom_toBottomOf="@id/snapshot"
+                    app:layout_constraintEnd_toEndOf="@id/snapshot"
+                    app:layout_constraintStart_toStartOf="@id/snapshot"
+                    app:layout_constraintTop_toTopOf="@id/snapshot" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
             <TextView
-                android:id="@+id/clip_error"
+                android:id="@+id/snapshot_error"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="8dp"
-                android:text="@string/clip_error"
+                android:text="@string/snapshot_error"
                 android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:visibility="gone" />
 
@@ -184,7 +164,7 @@
                 android:layout_marginBottom="16dp"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="@string/legend_cameras_video" />
+                tools:text="@string/legend_cameras_snapshot" />
 
             <LinearLayout style="@style/FactRow">
 

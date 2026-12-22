@@ -14,7 +14,7 @@ class VehicleAdapter(private val onClick: (VehicleResult) -> Unit) :
 
     class Holder(val binding: ItemVehicleBinding) : RecyclerView.ViewHolder(binding.root)
 
-    fun submit(newRoundabout: Roundabout, newItems: List<VehicleResult>) {
+    fun submit(newRoundabout: Roundabout?, newItems: List<VehicleResult>) {
         roundabout = newRoundabout
         items = newItems
         notifyDataSetChanged()

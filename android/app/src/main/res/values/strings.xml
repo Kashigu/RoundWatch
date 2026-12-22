@@ -2,6 +2,26 @@
 <resources>
     <string name="app_name">RoundWatch</string>
     <string name="sample_data">Dados de exemplo, gravados no simulador</string>
+    <string name="mode_sample">Exemplos</string>
+    <string name="mode_live">Ao vivo</string>
+    <string name="live_connecting">A ligar a %1$s…</string>
+    <string name="live_connected">Ligado ao PC · Rotunda %1$s</string>
+    <string name="live_offline">Sem ligação a %1$s</string>
+    <string name="live_waiting">À espera de veículos. Cada carro aparece aqui quando sai da rotunda.</string>
+    <string name="live_offline_help">Corre o live.py no PC. Com o telemóvel no USB: adb reverse tcp:8765 tcp:8765</string>
+    <string name="address">Endereço</string>
+    <string name="address_title">Endereço do PC</string>
+    <string name="address_hint">http://127.0.0.1:8765</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="camera_1">CAM 1</string>
+    <string name="camera_2">CAM 2</string>
+    <string name="live_video_description">Vídeo ao vivo da câmara. Toca num carro para ver o caminho dele.</string>
+    <string name="live_video_hint">Toca num carro para ver o caminho dele.</string>
+    <string name="live_video_selected">Veículo #%1$d: a azul o caminho feito (vermelho se infringiu), a verde o correto depois de sair. Toca outra vez para limpar.</string>
+    <string name="live_video_waiting">À espera do vídeo do PC…</string>
+    <string name="new_infraction">Nova infração: %1$s</string>
+    <string name="open">Ver</string>
 
     <string name="roundabout_circular">Circular</string>
     <string name="roundabout_oval">Oval</string>
@@ -73,17 +93,15 @@
     <string name="map_description">Mapa da rotunda vista de cima, com o caminho do veículo</string>
     <string name="legend_driven">Caminho feito</string>
     <string name="legend_legal">Caminho correto</string>
-    <string name="legend_cameras">1 e 2 são as câmaras. Só as infrações têm vídeo.</string>
-    <string name="legend_cameras_video">1 e 2 são as câmaras. O vídeo indica qual está a filmar.</string>
+    <string name="legend_cameras">1 e 2 são as câmaras. Só as infrações têm imagem.</string>
+    <string name="legend_cameras_snapshot">1 e 2 são as câmaras. A imagem diz qual a tirou.</string>
     <string name="entry">Entrada</string>
     <string name="exit">Saída</string>
     <string name="exit_value">%1$s (%2$d.ª saída)</string>
     <string name="seen_at">Hora na gravação</string>
     <string name="not_seen">Não vista</string>
     <string name="law">Regra aplicada</string>
-    <string name="clip_error">Não foi possível abrir o vídeo.</string>
-    <string name="play">Reproduzir</string>
-    <string name="pause">Pausa</string>
-    <string name="video_position">Posição no vídeo</string>
+    <string name="snapshot_description">Imagem da câmara no momento da infração, com o caminho feito a vermelho e o correto a verde</string>
+    <string name="snapshot_error">Não foi possível carregar a imagem.</string>
     <string name="back">Voltar</string>
 </resources>

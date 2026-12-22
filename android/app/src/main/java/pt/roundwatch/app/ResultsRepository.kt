@@ -1,19 +1,27 @@
 package pt.roundwatch.app
 
 import android.content.Context
-import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.IOException
+import org.json.JSONObject
 
-/** Where the app gets its data. A live connection to the PC can implement this too. */
+/** Where the app gets its data: the bundled sample, or the live feed from the PC ([LiveFeed]). */
 interface ResultsRepository {
     fun roundabouts(): List<Roundabout>
 
     fun vehicles(roundaboutId: String): List<VehicleResult>
 
-    /** Clips of the infractions, by vehicle id. */
-    fun clips(roundaboutId: String): Map<Int, Clip>
+    /** The infractions' legal paths, by vehicle id. */
+    fun infractions(roundaboutId: String): Map<Int, Infraction>
 
-    /** Video of the vehicle's infraction, or null if there is none. */
-    fun clipUri(roundaboutId: String, vehicleId: Int): Uri?
+    /** Image of the vehicle's infraction, or null. May go to the network: never call it on the main thread. */
+    fun snapshot(roundaboutId: String, vehicleId: Int): Bitmap?
+
+    companion object {
+        fun get(context: Context, live: Boolean): ResultsRepository =
+            if (live) LiveFeed.repository else SampleResultsRepository(context.applicationContext)
+    }
 }
 
 /** Sample results bundled in the app, made by tools/make_app_sample.py. */
@@ -24,16 +32,18 @@ class SampleResultsRepository(private val context: Context) : ResultsRepository 
     override fun vehicles(roundaboutId: String) =
         ResultsParser.parse(read(roundaboutId, "compliance_results"), read(roundaboutId, "tracks"))
 
-    override fun clips(roundaboutId: String) =
-        RoundaboutParser.parseClips(read(roundaboutId, "clips"))
+    override fun infractions(roundaboutId: String) =
+        RoundaboutParser.parseInfractions(read(roundaboutId, "infractions"))
 
-    override fun clipUri(roundaboutId: String, vehicleId: Int): Uri? {
-        val id = context.resources.getIdentifier("clip_${roundaboutId}_$vehicleId", "raw", context.packageName)
-        return if (id == 0) null else Uri.parse("android.resource://${context.packageName}/$id")
+    override fun snapshot(roundaboutId: String, vehicleId: Int): Bitmap? = try {
+        context.assets.open("$FOLDER/$roundaboutId/snapshots/$vehicleId.jpg").use(BitmapFactory::decodeStream)
+    } catch (_: IOException) {
+        null
     }
 
-    private fun read(roundaboutId: String, name: String) =
-        context.assets.open("$FOLDER/$roundaboutId/$name.json").bufferedReader().use { it.readText() }
+    private fun read(roundaboutId: String, name: String) = JSONObject(
+        context.assets.open("$FOLDER/$roundaboutId/$name.json").bufferedReader().use { it.readText() },
+    )
 
     private companion object {
         const val FOLDER = "roundabouts"

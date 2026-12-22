@@ -2,29 +2,17 @@ package pt.roundwatch.app
 
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import java.util.concurrent.Executors
 import pt.roundwatch.app.databinding.ActivityDetailBinding
 
-/** One vehicle: the video of its infraction, the verdict, its path on the map and the legal citation. */
+/** One vehicle: the image of its infraction, the verdict, its path on the map and the legal citation. */
 class DetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDetailBinding
-    private var player: MediaPlayer? = null
-    private var clip: Clip? = null
-
-    /** Moves the slider and the car on the map along with the video. */
-    private val follow = object : Runnable {
-        override fun run() {
-            if (binding.video.isPlaying) showPosition(binding.video.currentPosition)
-            binding.video.postDelayed(this, 40)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,42 +20,33 @@ class DetailActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        val repository = SampleResultsRepository(this)
+        val repository = ResultsRepository.get(this, intent.getBooleanExtra(EXTRA_LIVE, false))
         val roundaboutId = intent.getStringExtra(EXTRA_ROUNDABOUT)
         val roundabout = repository.roundabouts().firstOrNull { it.id == roundaboutId } ?: return finish()
         val vehicleId = intent.getIntExtra(EXTRA_VEHICLE, -1)
         val vehicle = repository.vehicles(roundabout.id).firstOrNull { it.id == vehicleId } ?: return finish()
-        clip = repository.clips(roundabout.id)[vehicleId]
+        val infraction = repository.infractions(roundabout.id)[vehicleId]
 
-        showVehicle(roundabout, vehicle)
+        showVehicle(roundabout, vehicle, infraction)
         showReview(roundabout, vehicle)
-        repository.clipUri(roundabout.id, vehicleId)?.let(::showClip)
+        if (infraction?.hasSnapshot == true) showSnapshot(repository, roundabout, vehicleId)
     }
 
-    override fun onStart() {
-        super.onStart()
-        binding.video.post(follow)
-    }
-
-    override fun onStop() {
-        binding.video.removeCallbacks(follow)
-        player = null // the VideoView releases its player when the screen is hidden
-        super.onStop()
-    }
-
-    private fun showVehicle(roundabout: Roundabout, vehicle: VehicleResult) = with(binding) {
+    private fun showVehicle(roundabout: Roundabout, vehicle: VehicleResult, infraction: Infraction?) = with(binding) {
         val color = ContextCompat.getColor(this@DetailActivity, vehicle.verdict.color())
         toolbar.title = vehicleTitle(vehicle)
-        toolbar.subtitle = getString(R.string.roundabout_title, roundaboutName(roundabout.id))
+        toolbar.subtitle = getString(R.string.roundabout_title, roundaboutName(roundabout))
         val judged = vehicle.verdict != Verdict.NOT_JUDGED
         description.setText(if (judged) vehicle.labelText() else R.string.details_not_judged)
 
-        val legal = clip?.legalPath.orEmpty()
+        val legal = infraction?.legalPath.orEmpty()
         map.detailed = true
         map.show(roundabout, vehicle.path, legal, vehicle.verdict)
         legendDriven.compoundDrawablesRelative[0]?.mutate()?.setTint(color)
         legendLegal.isVisible = legal.isNotEmpty()
-        legendCameras.setText(if (clip != null) R.string.legend_cameras_video else R.string.legend_cameras)
+        legendCameras.setText(
+            if (infraction?.hasSnapshot == true) R.string.legend_cameras_snapshot else R.string.legend_cameras,
+        )
 
         val unknown = getString(R.string.not_seen)
         entryValue.text = vehicle.entryLeg?.let { legName(it) } ?: unknown
@@ -105,59 +84,34 @@ class DetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun showClip(uri: Uri) = with(binding) {
-        clipGroup.isVisible = true
-        video.setVideoURI(uri)
-        video.setOnPreparedListener {
-            player = it
-            it.isLooping = true
-            slider.valueTo = it.duration.coerceAtLeast(1).toFloat()
-            play(true)
-        }
-        video.setOnErrorListener { _, _, _ ->
-            clipGroup.isVisible = false
-            clipError.isVisible = true
-            true
-        }
-        playPause.setOnClickListener { play(!video.isPlaying) }
-        slider.setLabelFormatter { clock(it / 1000) }
-        slider.addOnChangeListener { _, value, fromUser ->
-            if (fromUser) {
-                play(false)
-                seek(value.toInt())
-                showPosition(value.toInt())
+    /** Read off the main thread: on the live feed it comes from the PC. */
+    private fun showSnapshot(repository: ResultsRepository, roundabout: Roundabout, vehicleId: Int) {
+        binding.snapshotGroup.isVisible = true
+        loader.execute {
+            val image = repository.snapshot(roundabout.id, vehicleId)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                binding.snapshotLoading.isVisible = false
+                if (image != null) {
+                    binding.snapshot.setImageBitmap(image)
+                } else {
+                    binding.snapshotGroup.isVisible = false
+                    binding.snapshotError.isVisible = true
+                }
             }
         }
-    }
-
-    private fun play(playing: Boolean) = with(binding) {
-        if (playing) video.start() else video.pause()
-        playPause.setIconResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
-        playPause.contentDescription = getString(if (playing) R.string.pause else R.string.play)
-    }
-
-    /** VideoView.seekTo only reaches key frames, which can be seconds apart. */
-    private fun seek(ms: Int) {
-        val current = player
-        if (current != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            current.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST)
-        } else {
-            binding.video.seekTo(ms)
-        }
-    }
-
-    private fun showPosition(ms: Int) = with(binding) {
-        slider.value = ms.toFloat().coerceIn(slider.valueFrom, slider.valueTo)
-        clip?.let { map.time = it.start + ms / 1000f }
     }
 
     companion object {
         private const val EXTRA_ROUNDABOUT = "roundabout"
         private const val EXTRA_VEHICLE = "vehicle_id"
+        private const val EXTRA_LIVE = "live"
+        private val loader = Executors.newSingleThreadExecutor()
 
-        fun intent(context: Context, roundaboutId: String, vehicleId: Int) =
+        fun intent(context: Context, roundaboutId: String, vehicleId: Int, live: Boolean) =
             Intent(context, DetailActivity::class.java)
                 .putExtra(EXTRA_ROUNDABOUT, roundaboutId)
                 .putExtra(EXTRA_VEHICLE, vehicleId)
+                .putExtra(EXTRA_LIVE, live)
     }
 }

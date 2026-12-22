@@ -31,6 +31,7 @@ from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.constants import INVALID_ACTOR_ID
 from sumo_integration.sumo_simulation import SumoSimulation
 
+from roundwatch.app_feed import DEFAULT_PORT, LiveAppFeed
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.perception.detector import VehicleDetector
@@ -83,6 +84,8 @@ def ensure_carla_running() -> None:
 def run_live_watch(
     map_name: str = "town03",
     fps: int = 20,
+    app_port: int = DEFAULT_PORT,
+    app_host: str = "127.0.0.1",
 ) -> None:
     dt = 1.0 / fps
     spec = get_map(map_name)
@@ -160,8 +163,15 @@ def run_live_watch(
     judge_every = max(1, int(round(0.5 * fps)))
     rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
     # AR corridors from the lane map, projected with each camera's pose ('L' toggles the lane-map layer)
-    ar_engine_south = AROverlayEngine(rules.lane_map, PinholeCamera.from_pose(spec.cam_south, 1280, 720, 90.0))
-    ar_engine_north = AROverlayEngine(rules.lane_map, PinholeCamera.from_pose(spec.cam_north, 1280, 720, 90.0))
+    lens_south = PinholeCamera.from_pose(spec.cam_south, 1280, 720, 90.0)
+    lens_north = PinholeCamera.from_pose(spec.cam_north, 1280, 720, 90.0)
+    ar_engine_south = AROverlayEngine(rules.lane_map, lens_south)
+    ar_engine_north = AROverlayEngine(rules.lane_map, lens_north)
+    # Final verdicts (and an image of each infraction) for the Android app, over HTTP
+    app_feed = LiveAppFeed(rules, spec.name, {1: lens_south, 2: lens_north},
+                           (spec.cam_south.position, spec.cam_north.position), fps, port=app_port, host=app_host)
+    if app_port:
+        print(f"[app feed] serving on port {app_port}; phone on USB: adb reverse tcp:{app_port} tcp:{app_port}")
 
     # Window setup: Side-by-side dual camera composite (2560x720 displayed scaled to 1600x450 or full window)
     window_name = "RoundWatch: Dual-Camera Live CARLA + SUMO Supervision (South & North Poles)"
@@ -281,6 +291,8 @@ def run_live_watch(
                     res["raw_trajectory"] = accumulated_tracks[tid]
                     compliance_results[tid] = res
 
+            app_feed.update(step, {1: frame_s, 2: frame_n}, active_tracks, compliance_results, accumulated_tracks)
+
             selected_traj = accumulated_tracks.get(selected_id) if selected_id is not None else None
             if selected_id is not None and selected_id in compliance_results and selected_traj is not None:
                 compliance_results[selected_id]["raw_trajectory"] = selected_traj
@@ -337,6 +349,10 @@ def run_live_watch(
             cv2.putText(annotated_n, "CAM 2: NORTH POLE (Splitter Island)", (20, 35),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
 
+            # The same view, with the infractors' paths, for the Android app's live video
+            app_feed.stream(step, {1: annotated_s, 2: annotated_n}, active_tracks, compliance_results,
+                            accumulated_tracks)
+
             # Combine both annotated camera views side-by-side
             annotated_composite = np.hstack([annotated_s, annotated_n])
 
@@ -375,6 +391,7 @@ def run_live_watch(
     finally:
         print("[Live Monitor] Shutting down simulation...")
         cv2.destroyAllWindows()
+        app_feed.close()
         camera_rig_south.destroy()
         camera_rig_north.destroy()
         carla_sim.close()
@@ -390,5 +407,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Live CARLA + SUMO roundabout monitor")
     parser.add_argument("--map", default="town03", choices=sorted(MAPS), help="roundabout scenario to co-simulate")
     parser.add_argument("--fps", type=int, default=20)
+    parser.add_argument("--app-port", type=int, default=DEFAULT_PORT,
+                        help="port of the Android app's live feed (0: off)")
+    parser.add_argument("--app-host", default="127.0.0.1",
+                        help="127.0.0.1: only this PC (phone on USB with adb reverse); 0.0.0.0: the whole network "
+                             "(Wi-Fi), readable by anyone on it")
     args = parser.parse_args()
-    run_live_watch(map_name=args.map, fps=args.fps)
+    run_live_watch(map_name=args.map, fps=args.fps, app_port=args.app_port, app_host=args.app_host)

@@ -20,11 +20,11 @@ class StatsActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        val repository = SampleResultsRepository(this)
+        val repository = ResultsRepository.get(this, intent.getBooleanExtra(EXTRA_LIVE, false))
         val id = intent.getStringExtra(EXTRA_ROUNDABOUT)
         val roundabout = repository.roundabouts().firstOrNull { it.id == id } ?: return finish()
         val vehicles = ReviewStore(this).applyTo(roundabout.id, repository.vehicles(roundabout.id))
-        binding.toolbar.subtitle = getString(R.string.roundabout_title, roundaboutName(roundabout.id))
+        binding.toolbar.subtitle = getString(R.string.roundabout_title, roundaboutName(roundabout))
         showTotals(vehicles)
         showEntries(infractionsByEntry(roundabout, vehicles))
         showTime(infractionsOverTime(vehicles))
@@ -80,8 +80,11 @@ class StatsActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_ROUNDABOUT = "roundabout"
+        private const val EXTRA_LIVE = "live"
 
-        fun intent(context: Context, roundaboutId: String) =
-            Intent(context, StatsActivity::class.java).putExtra(EXTRA_ROUNDABOUT, roundaboutId)
+        fun intent(context: Context, roundaboutId: String, live: Boolean) =
+            Intent(context, StatsActivity::class.java)
+                .putExtra(EXTRA_ROUNDABOUT, roundaboutId)
+                .putExtra(EXTRA_LIVE, live)
     }
 }

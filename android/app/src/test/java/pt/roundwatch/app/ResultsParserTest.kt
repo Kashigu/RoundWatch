@@ -4,6 +4,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class ResultsParserTest {
@@ -35,12 +36,17 @@ class ResultsParserTest {
     }
 
     @Test
-    fun positionIsInterpolatedAndStaysOnTheTrack() {
-        val path = ResultsParser.parse(compliance, tracks).last().path
-        assertEquals(Point(1f, 2f), positionAt(path, 1.25f))
-        assertEquals(Point(0f, 0f), positionAt(path, 0f))
-        assertEquals(Point(4f, 8f), positionAt(path, 9f))
-        assertNull(positionAt(emptyList(), 1f))
+    fun liveStateReadsLikeTheSample() {
+        val roundabout = File("src/main/assets/roundabouts/town03/roundabout.json").readText()
+        val state = """{"session": "20261222-101500", "version": 3, "map": "town03", "roundabout": $roundabout,
+            "compliance_results": $compliance, "tracks": $tracks,
+            "infractions": {"10": {"legal_path": [[0, 0], [1, 1]], "snapshot": true}}}"""
+        val session = LiveSessionParser.parse(state)
+        assertEquals("live-20261222-101500", session.roundabout.id)
+        assertEquals("town03", session.roundabout.map)
+        assertEquals(3, session.version)
+        assertEquals(listOf(2, 10), session.vehicles.map { it.id })
+        assertTrue(session.infractions.getValue(10).hasSnapshot)
     }
 
     private fun vehicle(id: Int, leg: String, from: Float, to: Float, infraction: Boolean, review: Review? = null) =
@@ -52,7 +58,7 @@ class ResultsParserTest {
     @Test
     fun rejectedInfractionsAreLeftOutOfTheStatistics() {
         val roundabout = Roundabout(
-            "r", Point(0f, 0f), listOf(Leg("N", 270f), Leg("S", 90f)), emptyList(), emptyList(), emptyList(),
+            "r", "r", Point(0f, 0f), listOf(Leg("N", 270f), Leg("S", 90f)), emptyList(), emptyList(), emptyList(),
         )
         val vehicles = listOf(
             vehicle(1, "N", 1f, 20f, true, Review.CONFIRMED),
@@ -73,18 +79,18 @@ class ResultsParserTest {
     }
 
     @Test
-    fun everyInfractionInTheSampleHasItsClip() {
+    fun everyInfractionInTheSampleHasItsImage() {
         val folders = File("src/main/assets/roundabouts").listFiles()!!
         assertTrue(folders.isNotEmpty())
         for (folder in folders) {
             val read = { name: String -> File(folder, "$name.json").readText() }
-            val roundabout = RoundaboutParser.parse(folder.name, read("roundabout"))
+            val roundabout = RoundaboutParser.parse(folder.name, JSONObject(read("roundabout")))
             val vehicles = ResultsParser.parse(read("compliance_results"), read("tracks"))
             val infractions = vehicles.filter { it.verdict == Verdict.INFRACTION }.map { it.id }.toSet()
             assertTrue(vehicles.all { it.className.isNotEmpty() && it.path.isNotEmpty() })
             assertTrue(roundabout.lanes.isNotEmpty())
-            assertEquals(infractions, RoundaboutParser.parseClips(read("clips")).keys)
-            infractions.forEach { assertTrue(File("src/main/res/raw/clip_${folder.name}_$it.mp4").exists()) }
+            assertEquals(infractions, RoundaboutParser.parseInfractions(JSONObject(read("infractions"))).keys)
+            infractions.forEach { assertTrue(File(folder, "snapshots/$it.jpg").exists()) }
         }
     }
 }

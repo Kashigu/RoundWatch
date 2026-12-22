@@ -43,11 +43,11 @@ fun Verdict.color() = when (this) {
     Verdict.NOT_JUDGED -> R.color.not_judged
 }
 
-fun Context.roundaboutName(id: String): String = when (id) {
+fun Context.roundaboutName(roundabout: Roundabout): String = when (roundabout.map) {
     "roundabout_2lane" -> getString(R.string.roundabout_circular)
     "roundabout_oval" -> getString(R.string.roundabout_oval)
     "town03" -> getString(R.string.roundabout_town03)
-    else -> id
+    else -> roundabout.map
 }
 
 /** "Este", or the road's own name if it has no compass name ("R30"). */

@@ -14,19 +14,12 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * The roundabout seen from above: the path driven, the legal path under it, and where the car is at [time].
+ * The roundabout seen from above: the path driven and the legal path under it.
  * With [detailed] it also shows the names of the roads and the two cameras.
  */
 class RoundaboutView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
     var detailed = false
-
-    /** Seconds into the recording; null hides the car. */
-    var time: Float? = null
-        set(value) {
-            field = value
-            invalidate()
-        }
 
     private var roundabout: Roundabout? = null
     private var driven: List<TrackPoint> = emptyList()
@@ -43,7 +36,6 @@ class RoundaboutView @JvmOverloads constructor(context: Context, attrs: Attribut
     private val line = stroke(R.color.map_line)
     private val legalPaint = stroke(R.color.legal_path)
     private val drivenPaint = stroke(R.color.infraction)
-    private val car = fill(R.color.infraction)
     private val badge = fill(R.color.map_badge)
     private val halo = fill(R.color.map_background)
     private val cameraText = text(R.color.map_badge_text)
@@ -60,7 +52,6 @@ class RoundaboutView @JvmOverloads constructor(context: Context, attrs: Attribut
         this.legal = legal
         val color = ContextCompat.getColor(context, verdict.color())
         drivenPaint.color = color
-        car.color = color
         buildPaths()
         invalidate()
     }
@@ -100,10 +91,6 @@ class RoundaboutView @JvmOverloads constructor(context: Context, attrs: Attribut
                 canvas.drawCentred((i + 1).toString(), px(camera), py(camera), cameraText)
             }
             shape.legs.forEach { drawLegName(canvas, it) }
-        }
-        time?.let { positionAt(driven, it) }?.let {
-            canvas.drawCircle(px(it), py(it), 9 * density, halo)
-            canvas.drawCircle(px(it), py(it), 6.5f * density, car)
         }
     }
 
@@ -154,17 +141,4 @@ class RoundaboutView @JvmOverloads constructor(context: Context, attrs: Attribut
         const val DETAIL_RADIUS = 42f
         const val THUMBNAIL_RADIUS = 34f
     }
-}
-
-/** Position at [time], between the two nearest points; the first or last one outside the track. */
-fun positionAt(track: List<TrackPoint>, time: Float): Point? {
-    val next = track.indexOfFirst { it.time >= time }
-    if (next <= 0) return (if (next == 0) track.first() else track.lastOrNull())?.position
-    val a = track[next - 1]
-    val b = track[next]
-    val share = (time - a.time) / (b.time - a.time)
-    return Point(
-        a.position.x + share * (b.position.x - a.position.x),
-        a.position.y + share * (b.position.y - a.position.y),
-    )
 }
