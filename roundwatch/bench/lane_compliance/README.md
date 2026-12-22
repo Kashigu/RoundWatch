@@ -7,8 +7,11 @@ from the outer lane)?
 ## Scenarios: traffic stored once, replayed on any map
 
 A scenario describes traffic without naming any map's roads: for every car, its
-entry leg, exit number, entry lane, departure time, car model, driving behaviour
-and intended label.
+entry leg, exit number, entry lane, departure time, car model, driving behaviour,
+intended label and whether it uses its blinkers (`uses_blinker`: a "no" car drives the
+same but never lights them in CARLA; scenarios without the column read as "yes").
+New scenarios use car models whose blinkers are visible on camera; s101/s102 keep the
+original models (`--models original` regenerates them).
 
 ```
 scenarios/<name>/

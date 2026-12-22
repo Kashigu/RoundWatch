@@ -36,6 +36,10 @@ ENV/
 .DS_Store
 Thumbs.db
 
+# Recordings and datasets worth keeping (too big for git): see roundwatch/paths.py
+/data/
+# Personal notes, not shared
+/private/
 # Everything generated (recordings, datasets, pipeline output, Ultralytics runs): see
 # roundwatch/paths.py. Deleting work/ loses nothing that cannot be re-created.
 work/

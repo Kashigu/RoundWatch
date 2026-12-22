@@ -173,8 +173,9 @@ def launch_viewer(
                     selected_veh_id = clicked_id
                     verdict = compliance_data.get(clicked_id, {})
                     print(f"[Viewer] Selected vehicle #{clicked_id}: {verdict.get('label', 'not judged')}")
-                    if not verdict.get("features", {}).get("exit_number"):
-                        print("         (entry or exit not seen: no corridor to draw)")
+                    traj = tracks_data.get(clicked_id, {}).get("trajectory_road", [])
+                    if len(traj) < 2 and not verdict.get("features", {}).get("exit_number"):
+                        print("         (no path recorded yet)")
             else:
                 selected_veh_id = None
                 print(f"[Viewer] No vehicle at ({x}, {y}) in frame {current_frame_idx}: selection cleared")
@@ -227,9 +228,10 @@ def launch_viewer(
                 pane = annotated[:, x0:x0 + pane_w]
                 if show_lane_map:
                     pane[:] = draw_lane_map(pane, lane_map, engine.camera, alpha=0.25, labels=False)
-                if selected_veh_id is not None and selected_veh_id in compliance_data:
+                if selected_veh_id is not None:
                     traj = tracks_data.get(selected_veh_id, {}).get("trajectory_road", [])
-                    engine.draw_corridors(pane, compliance_data[selected_veh_id], [p[:2] for p in traj])
+                    verdict = compliance_data.get(selected_veh_id, {"is_compliant": True, "features": {}})
+                    engine.draw_corridors(pane, verdict, [p[:2] for p in traj])
             if selected_veh_id is not None:
                 # Highlight selected vehicle with cyan box
                 for trk in active_tracks:

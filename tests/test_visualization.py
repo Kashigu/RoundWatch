@@ -115,3 +115,48 @@ def test_viewer_click_finds_the_vehicle_under_the_cursor():
     assert vehicle_at(tracks, 11, 800, 500) is None
     assert vehicle_at(tracks, 10, 0, 0) is None            # placeholder box before the track was seen
     assert vehicle_at(tracks, 13, 150, 130) is None        # track over
+
+
+def test_ar_overlay_draws_driven_path_for_incomplete_and_live_tracks(two_lane_south):
+    lane_map, engine = two_lane_south
+    rules = LaneRuleEngine(lane_map)
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    partial_traj = rules.legal_path("E", "W")[30:55]
+
+    # Incomplete track (exit_number=None) draws the driven path in BLUE while still in progress
+    incomplete = {"is_compliant": True, "label": "TRANSIT_INCOMPLETE", "features": {"entry_leg": "E"}}
+    out = engine.draw_corridors(frame.copy(), incomplete, partial_traj)
+    assert out[..., 0].max() > out[..., 1].max() and out[..., 2].max() == 0
+
+    # Live track before verdict exists (n_pts < 5): render_overlay draws BLUE corridor immediately
+    live_out = engine.render_overlay(
+        frame.copy(),
+        [{"track_id": 7, "bbox": [100, 100, 160, 150]}],
+        compliance_results={},
+        selected_track_id=7,
+        selected_trajectory=partial_traj[:3],
+    )
+    assert ((live_out[..., 0] > live_out[..., 1]) & (live_out[..., 0] > live_out[..., 2])).any()
+
+    # Completed & compliant track switches to GREEN
+    done_ok = {"is_compliant": True, "label": "COMPLIANT_EXIT_2PLUS",
+               "features": {"entry_leg": "E", "exit_leg": "W", "exit_number": 2}}
+    done_out = engine.draw_corridors(frame.copy(), done_ok, partial_traj)
+    assert done_out[..., 1].max() > done_out[..., 0].max() and done_out[..., 2].max() < done_out[..., 1].max()
+
+
+def test_corridor_polygons_handles_jitter_and_full_loop_holes(two_lane_south):
+    _, engine = two_lane_south
+    # Stationary jitter + NaN must not crash and must return empty when car hasn't moved
+    assert engine.corridor_polygons([(10.0, 10.0), (10.01, 10.01), (float("nan"), 0.0)]) == []
+
+    # Full 360-degree ring loop around (0, 0) creates an interior hole; the island centre must stay black
+    cx, cy = engine.lane_map.centre
+    r = 18.0
+    loop = [(cx + r * np.cos(a), cy + r * np.sin(a)) for a in np.linspace(0.0, 2.0 * np.pi, 73)]
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    out = engine.draw_corridors(frame, {"is_compliant": True, "features": {}}, loop)
+    centre_uv, _ = engine.camera.project([(cx, cy)])
+    cu, cv = int(round(centre_uv[0, 0])), int(round(centre_uv[0, 1]))
+    assert out[..., 0].max() > 0
+    assert out[cv, cu].sum() == 0  # central island is NOT filled

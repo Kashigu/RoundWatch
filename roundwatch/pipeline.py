@@ -96,10 +96,11 @@ def run_full_pipeline(
         cam_rot_s=list(spec.cam_south.rotation),
         cam_pos_n=list(spec.cam_north.position),
         cam_rot_n=list(spec.cam_north.rotation),
-        max_age_frames=45,
+        max_age_frames=int(round(2.25 * fps)),
         min_hits=3,
         roi_center=spec.tracking_roi[0],
         roi_radius=spec.tracking_roi[1],
+        min_confirm_disp_m=1.8,
     )
 
     # YOLO + BoT-SORT per camera (one instance each: BoT-SORT state is per stream)

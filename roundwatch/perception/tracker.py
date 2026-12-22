@@ -166,18 +166,29 @@ class DynamicMultiCameraTracker:
     """
 
     SAME_FRAME_GATE_M = 6.5     # same car seen by both cameras in the same frame
-    RECENT_LOST_GATE_M = 8.0    # re-link to a vehicle lost <= 5 frames ago
+    RECENT_LOST_GATE_M = 8.0    # re-link to a vehicle lost <= RECENT_LOST_S ago
     LONG_LOST_GATE_M = 14.0     # re-link to a vehicle lost longer (central-island occlusion)
-    MERGE_DIST_M = 2.5          # two global vehicles this close ...
-    MERGE_FRAMES = 4            # ... for this many consecutive frames are one vehicle (duplicate)
-    # A vehicle driving towards or away from the roundabout (on an approach or exit road) can only
-    # be continued on its own line of travel: entry and exit lanes of a leg are ~6.5 m apart, inside
-    # the gates above, so without this check a car entering inherits the ID of a car that just left.
+    RECENT_LOST_S = 0.25        # 5 frames at 20 FPS, ~8 frames at 30 FPS
+    LONG_LOST_LEG_MAX_S = 0.6   # max gap to re-link a vehicle leaving on an outer exit leg
+    MERGE_DIST_M = 2.5          # two global vehicles this close (disjoint cameras) ...
+    MERGE_TIME_S = 0.20         # ... for this duration (~4 frames @ 20 FPS, 6 @ 30 FPS) are one car
+    MERGE_FRAMES = 4            # minimum consecutive frames before merging
+    # A vehicle leaving along an exit road can only be continued on its own line of travel:
+    # entry and exit lanes of a leg are ~6.5 m apart, inside the gates above, so without this
+    # check a car entering inherits the ID of a car that just left. Entering vehicles may curve
+    # onto the roundabout ring, so only outer-leg lane jumps or backward jumps are rejected.
     LEG_LATERAL_M = 3.0         # max sideways offset from the vehicle's line of travel
     LEG_BACKWARD_M = 3.0        # max distance behind the vehicle (cars do not reverse)
     LEG_RADIAL_COS = 0.7        # heading this aligned with the centre direction = on a leg
-    HEADING_FRAMES = 10         # trajectory points used to estimate the heading (~0.5 s at 20 FPS)
+    LEG_OUTER_R_M = 28.0        # beyond this radius from centre is strictly on an outer leg
+    HEADING_FRAMES = 10         # minimum trajectory points for heading (~0.5 s at 20 FPS)
+    HEADING_WINDOW_S = 0.6      # nominal time window for heading estimate
+    HEADING_MAX_S = 1.5         # fallback lookback when vehicle slowed or clipped at border
     HEADING_MIN_M = 2.0         # minimum displacement over those points for a usable heading
+    CLASS_DECAY_TAU_S = 1.5     # time constant for confidence-weighted class label smoothing
+    REVERSAL_MAX_S = 1.5        # window after re-linking to catch opposite-direction ID steals
+    REVERSAL_MIN_M = 2.5        # displacement needed to verify direction after re-linking
+    REVERSAL_COS = -0.35        # dot(new_dir, prev_heading) below this = opposite direction
 
     def __init__(
         self,
@@ -191,6 +202,7 @@ class DynamicMultiCameraTracker:
         roi_radius: float = 38.0,
         ground_point: str = "box75",
         merge_duplicates: bool = True,
+        min_confirm_disp_m: Optional[float] = None,
     ) -> None:
         self.cams = {
             "south": (cam_pos_s, cam_rot_s),
@@ -202,6 +214,12 @@ class DynamicMultiCameraTracker:
         self.roi_radius = roi_radius
         self.ground_point = ground_point
         self.merge_duplicates = merge_duplicates
+        if min_confirm_disp_m is None:
+            # Require non-zero motion when min_hits > 1 so static scenery props (0 m) are never
+            # confirmed, while preserving 2-hit unit tests and min_hits=1 callers.
+            self.min_confirm_disp_m = 0.05 if min_hits > 1 else 0.0
+        else:
+            self.min_confirm_disp_m = float(min_confirm_disp_m)
         self.next_id = 1  # next public (confirmed) vehicle ID
 
         self._next_key = 1
@@ -243,8 +261,14 @@ class DynamicMultiCameraTracker:
 
             self._bind_new_local_tracks(cam, unbound, obs_by_key, frame_idx, dt)
 
-        for key, cam_obs in obs_by_key.items():
-            self._apply_observation(self._vehicles[key], cam_obs, frame_idx, dt, pane_w)
+        for key, cam_obs in list(obs_by_key.items()):
+            if key in self._vehicles:
+                split_res = self._apply_observation(self._vehicles[key], cam_obs, frame_idx, dt, pane_w)
+                if split_res is not None:
+                    new_key, new_cam_obs, keep_orig = split_res
+                    obs_by_key[new_key] = new_cam_obs
+                    if not keep_orig:
+                        obs_by_key.pop(key, None)
 
         for key, veh in self._vehicles.items():
             if key not in obs_by_key:
@@ -252,8 +276,8 @@ class DynamicMultiCameraTracker:
                 veh["active_n"] = None
 
         if self.merge_duplicates:
-            self._merge_duplicates(obs_by_key)
-        self._expire(frame_idx)
+            self._merge_duplicates(obs_by_key, dt)
+        self._expire(frame_idx, dt)
 
         self.confirmed_tracks = [v for v in self._vehicles.values() if v["id"] is not None]
         return [v for v in self.confirmed_tracks if v["active_s"] is not None or v["active_n"] is not None]
@@ -266,6 +290,10 @@ class DynamicMultiCameraTracker:
         frame_idx: int,
         dt: float,
     ) -> None:
+        dt_safe = max(dt, 1e-3)
+        recent_frames = max(5, int(round(self.RECENT_LOST_S / dt_safe)))
+        leg_r = min(self.LEG_OUTER_R_M, 0.75 * self.roi_radius)
+
         # Candidate (distance, obs index, key) pairs, matched greedily by smallest distance.
         pairs: List[Tuple[float, int, int]] = []
         for oi, obs in enumerate(unbound):
@@ -278,10 +306,18 @@ class DynamicMultiCameraTracker:
                     ref, gate = other["road"], self.SAME_FRAME_GATE_M
                 else:
                     gap = frame_idx - veh["last_seen"]
+                    leg_info = self._leg_radial_cos(veh, dt)
+                    if leg_info is not None and leg_info[2] >= self.LEG_RADIAL_COS:
+                        # A leaving vehicle on an exit leg is not behind the central island:
+                        # never give it the wide island gate, and stop re-linking once it leaves FOV.
+                        if leg_info[1] > leg_r and gap * dt_safe > self.LONG_LOST_LEG_MAX_S:
+                            continue
+                        gate = self.RECENT_LOST_GATE_M
+                    else:
+                        gate = self.RECENT_LOST_GATE_M if gap <= recent_frames else self.LONG_LOST_GATE_M
                     ref = (veh["road"][0] + veh["vel"][0] * dt * gap, veh["road"][1] + veh["vel"][1] * dt * gap)
-                    gate = self.RECENT_LOST_GATE_M if gap <= 5 else self.LONG_LOST_GATE_M
                 d = math.hypot(obs["road"][0] - ref[0], obs["road"][1] - ref[1])
-                if d < gate and self._continues_leg_motion(veh, obs["road"]):
+                if d < gate and self._continues_leg_motion(veh, obs["road"], dt):
                     pairs.append((d, oi, key))
 
         used_obs, used_keys = set(), set()
@@ -291,6 +327,24 @@ class DynamicMultiCameraTracker:
             used_obs.add(oi)
             used_keys.add(key)
             obs = unbound[oi]
+            veh = self._vehicles[key]
+            seen_now = obs_by_key.get(key, {})
+            if not seen_now and veh["id"] is not None and not veh.get("_pending_verify"):
+                prev_h = self._heading(veh, dt)
+                if prev_h is not None:
+                    veh["_pending_verify"] = {
+                        "cam": cam,
+                        "local_id": obs["local_id"],
+                        "prev_heading": prev_h,
+                        "start_road": obs["road"],
+                        "start_frame": frame_idx,
+                        "start_traj_len": len(veh["trajectory_road"]),
+                        "prev_road": veh["road"],
+                        "prev_vel": veh["vel"],
+                        "prev_last_seen": veh["last_seen"],
+                        "prev_hits": veh["hits"],
+                        "pts": [],
+                    }
             self._local_to_key[(cam, obs["local_id"])] = key
             obs_by_key.setdefault(key, {})[cam] = obs
 
@@ -299,53 +353,97 @@ class DynamicMultiCameraTracker:
                 continue
             if math.hypot(obs["road"][0] - self.roi_center[0], obs["road"][1] - self.roi_center[1]) >= self.roi_radius:
                 continue
-            key = self._next_key
-            self._next_key += 1
-            self._vehicles[key] = {
-                "id": None,
-                "class_name": obs["class_name"],
-                "first_seen": frame_idx,
-                "last_seen": frame_idx,
-                "hits": 0,
-                "road": obs["road"],
-                "vel": (0.0, 0.0),
-                "active_s": None,
-                "active_n": None,
-                "conf": obs["conf"],
-                "local_ids": {"south": [], "north": []},
-                "trajectory_road": [],
-                "history_bboxes_composite": {},
-            }
+            key = self._create_vehicle(obs, frame_idx)
             self._local_to_key[(cam, obs["local_id"])] = key
             obs_by_key.setdefault(key, {})[cam] = obs
 
-    def _heading(self, veh: Dict[str, Any]) -> Optional[Tuple[float, float]]:
-        """Unit direction of travel over the last HEADING_FRAMES points, or None if too short/slow."""
+    def _create_vehicle(self, obs: Dict[str, Any], frame_idx: int) -> int:
+        key = self._next_key
+        self._next_key += 1
+        self._vehicles[key] = {
+            "id": None,
+            "class_name": obs["class_name"],
+            "first_seen": frame_idx,
+            "last_seen": frame_idx,
+            "hits": 0,
+            "road": obs["road"],
+            "vel": (0.0, 0.0),
+            "active_s": None,
+            "active_n": None,
+            "conf": obs["conf"],
+            "local_ids": {"south": [], "north": []},
+            "trajectory_road": [],
+            "history_bboxes_composite": {},
+            "_first_road": obs["road"],
+            "_class_scores": {},
+            "_pending_verify": None,
+        }
+        return key
+
+    def _can_confirm(self, veh: Dict[str, Any]) -> bool:
+        if veh["hits"] < self.min_hits:
+            return False
+        if self.min_confirm_disp_m <= 0.0:
+            return True
+        first = veh.get("_first_road", veh["road"])
+        return math.hypot(veh["road"][0] - first[0], veh["road"][1] - first[1]) >= self.min_confirm_disp_m
+
+    def _heading(self, veh: Dict[str, Any], dt: float = 0.05) -> Optional[Tuple[float, float]]:
+        """Unit direction of travel over recent trajectory points, or None if too short/stationary."""
         traj = veh["trajectory_road"]
         if len(traj) < 2:
             return None
-        a, b = traj[max(0, len(traj) - self.HEADING_FRAMES)], traj[-1]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        dist = math.hypot(dx, dy)
-        return (dx / dist, dy / dist) if dist >= self.HEADING_MIN_M else None
+        dt_safe = max(dt, 1e-3)
+        min_pts = max(self.HEADING_FRAMES, int(round(self.HEADING_WINDOW_S / dt_safe)))
+        max_pts = max(min_pts, int(round(self.HEADING_MAX_S / dt_safe)))
+        b = traj[-1]
+        start_idx = max(0, len(traj) - min_pts)
+        earliest_idx = max(0, len(traj) - max_pts)
+        for idx in range(start_idx, earliest_idx - 1, -1):
+            a = traj[idx]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            dist = math.hypot(dx, dy)
+            if dist >= self.HEADING_MIN_M:
+                return (dx / dist, dy / dist)
+        return None
 
-    def _continues_leg_motion(self, veh: Dict[str, Any], point: Tuple[float, float]) -> bool:
-        """False if ``veh`` is driving along a leg and ``point`` is off its line of travel or behind it.
-
-        Vehicles circulating on the ring (heading mostly tangential) are not constrained: their path
-        curves, and re-linking after the central-island occlusion depends on the wide gates.
-        """
-        heading = self._heading(veh)
+    def _leg_radial_cos(self, veh: Dict[str, Any], dt: float = 0.05) -> Optional[Tuple[Tuple[float, float], float, float]]:
+        heading = self._heading(veh, dt)
         if heading is None:
-            return True
+            return None
         rx, ry = veh["road"][0] - self.roi_center[0], veh["road"][1] - self.roi_center[1]
         r = math.hypot(rx, ry)
-        if r < 1e-6 or abs(heading[0] * rx + heading[1] * ry) / r < self.LEG_RADIAL_COS:
+        if r < 1e-6:
+            return None
+        radial_cos = (heading[0] * rx + heading[1] * ry) / r
+        return heading, r, radial_cos
+
+    def _continues_leg_motion(self, veh: Dict[str, Any], point: Tuple[float, float], dt: float = 0.05) -> bool:
+        """False if ``veh`` is on a leg and ``point`` jumps lanes or goes backwards.
+
+        Leaving vehicles (``radial_cos >= LEG_RADIAL_COS``) must stay on their straight-line exit
+        line so they never pass their ID to an entering vehicle on the opposite lane. Entering
+        vehicles (``radial_cos <= -LEG_RADIAL_COS``) may curve sideways onto the roundabout ring,
+        but cannot jump backwards or cross lanes far outside the ring.
+        """
+        info = self._leg_radial_cos(veh, dt)
+        if info is None:
+            return True
+        heading, r, radial_cos = info
+        if abs(radial_cos) < self.LEG_RADIAL_COS:
             return True
         dx, dy = point[0] - veh["road"][0], point[1] - veh["road"][1]
         along = dx * heading[0] + dy * heading[1]
+        if along < -self.LEG_BACKWARD_M:
+            return False
         lateral = abs(dy * heading[0] - dx * heading[1])
-        return lateral <= self.LEG_LATERAL_M and along >= -self.LEG_BACKWARD_M
+        if radial_cos >= self.LEG_RADIAL_COS:
+            return lateral <= self.LEG_LATERAL_M
+        leg_r = min(self.LEG_OUTER_R_M, 0.75 * self.roi_radius)
+        r_point = math.hypot(point[0] - self.roi_center[0], point[1] - self.roi_center[1])
+        if r > leg_r and r_point > leg_r:
+            return lateral <= self.LEG_LATERAL_M
+        return True
 
     def _road_point(self, bx: Sequence[float], cam_pos, cam_rot, w: int, h: int) -> Optional[Tuple[float, float]]:
         """Road-plane position of a detected vehicle from its image box.
@@ -361,12 +459,13 @@ class DynamicMultiCameraTracker:
             return pixel_to_road_ray(u, v, cam_pos, cam_rot, fov=90.0, w=w, h=h, ground_z=0.35)
         return pixel_to_road_ray(u, float(bx[3]), cam_pos, cam_rot, fov=90.0, w=w, h=h)
 
-    def _merge_duplicates(self, obs_by_key: Dict[int, Dict[str, Any]]) -> None:
+    def _merge_duplicates(self, obs_by_key: Dict[int, Dict[str, Any]], dt: float = 0.05) -> None:
         """Merge global vehicles that are the same car (seen by different cameras but not linked).
 
         Two vehicles observed this frame by *different* cameras that stay within MERGE_DIST_M for
-        MERGE_FRAMES consecutive frames are merged; the confirmed / older one keeps its ID.
+        MERGE_TIME_S consecutive frames are merged; the confirmed / older one keeps its ID.
         """
+        merge_frames = max(self.MERGE_FRAMES, int(round(self.MERGE_TIME_S / max(dt, 1e-3))))
         keys = [k for k in obs_by_key if k in self._vehicles]
         close_now = set()
         for i, a in enumerate(keys):
@@ -375,12 +474,15 @@ class DynamicMultiCameraTracker:
                     continue  # both seen by the same camera as separate detections -> two cars
                 va, vb = self._vehicles[a], self._vehicles[b]
                 if math.hypot(va["road"][0] - vb["road"][0], va["road"][1] - vb["road"][1]) < self.MERGE_DIST_M:
+                    ha, hb = self._heading(va, dt), self._heading(vb, dt)
+                    if ha is not None and hb is not None and (ha[0] * hb[0] + ha[1] * hb[1]) < 0.3:
+                        continue  # opposite/crossing headings -> two distinct vehicles
                     pair = (min(a, b), max(a, b))
                     close_now.add(pair)
                     self._close_pairs[pair] = self._close_pairs.get(pair, 0) + 1
         self._close_pairs = {p: n for p, n in self._close_pairs.items() if p in close_now}
         for (a, b), n in list(self._close_pairs.items()):
-            if n < self.MERGE_FRAMES or a not in self._vehicles or b not in self._vehicles:
+            if n < merge_frames or a not in self._vehicles or b not in self._vehicles:
                 continue
             va, vb = self._vehicles[a], self._vehicles[b]
             rank = lambda v: (v["id"] is None, v["id"] if v["id"] is not None else 0, v["first_seen"])
@@ -396,7 +498,12 @@ class DynamicMultiCameraTracker:
                 if kk == drop:
                     self._local_to_key[lk] = keep
             vk["hits"] += vd["hits"]
-            if vk["id"] is None and vk["hits"] >= self.min_hits:
+            scores = vk.setdefault("_class_scores", {})
+            for cls_k, sc in vd.get("_class_scores", {}).items():
+                scores[cls_k] = scores.get(cls_k, 0.0) + sc
+            if scores:
+                vk["class_name"] = max(scores.items(), key=lambda kv: kv[1])[0]
+            if vk["id"] is None and self._can_confirm(vk):
                 vk["id"] = self.next_id
                 self.next_id += 1
             del self._vehicles[drop]
@@ -404,7 +511,26 @@ class DynamicMultiCameraTracker:
 
     def _apply_observation(
         self, veh: Dict[str, Any], cam_obs: Dict[str, Dict[str, Any]], frame_idx: int, dt: float, pane_w: int
-    ) -> None:
+    ) -> Optional[Tuple[int, Dict[str, Dict[str, Any]], bool]]:
+        pv = veh.get("_pending_verify")
+        if pv is not None:
+            o = cam_obs.get(pv["cam"])
+            if o is not None and o["local_id"] == pv["local_id"]:
+                bx = o["bbox"]
+                comp_bx = bx if pv["cam"] == "south" else (bx[0] + pane_w, bx[1], bx[2] + pane_w, bx[3])
+                pv["pts"].append((o, frame_idx, comp_bx))
+                elapsed = (frame_idx - pv["start_frame"]) * max(dt, 1e-3)
+                dx = o["road"][0] - pv["start_road"][0]
+                dy = o["road"][1] - pv["start_road"][1]
+                dist = math.hypot(dx, dy)
+                if dist >= self.REVERSAL_MIN_M:
+                    cos_sim = (dx * pv["prev_heading"][0] + dy * pv["prev_heading"][1]) / dist
+                    if cos_sim < self.REVERSAL_COS and elapsed <= self.REVERSAL_MAX_S:
+                        return self._split_reversed_bind(veh, pv, cam_obs, dt, pane_w)
+                    veh["_pending_verify"] = None
+                elif elapsed > self.REVERSAL_MAX_S:
+                    veh["_pending_verify"] = None
+
         obs_s, obs_n = cam_obs.get("south"), cam_obs.get("north")
         pts = [o["road"] for o in (obs_s, obs_n) if o is not None]
         road = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
@@ -413,14 +539,29 @@ class DynamicMultiCameraTracker:
             time_diff = max(dt, (frame_idx - veh["last_seen"]) * dt)
             vx = (road[0] - veh["road"][0]) / time_diff
             vy = (road[1] - veh["road"][1]) / time_diff
+            speed = math.hypot(vx, vy)
+            if speed > 25.0:
+                scale = 25.0 / speed
+                vx *= scale
+                vy *= scale
             veh["vel"] = (0.7 * veh["vel"][0] + 0.3 * vx, 0.7 * veh["vel"][1] + 0.3 * vy)
 
         best = max((o for o in (obs_s, obs_n) if o is not None), key=lambda o: o["conf"])
+        elapsed = max(dt, (frame_idx - veh["last_seen"]) * dt) if veh["hits"] > 0 else 0.0
+        decay = math.exp(-elapsed / self.CLASS_DECAY_TAU_S) if elapsed > 0.0 else 1.0
+        scores = veh.setdefault("_class_scores", {})
+        for cls_k in list(scores):
+            scores[cls_k] *= decay
+        for o in (obs_s, obs_n):
+            if o is not None:
+                cname = o["class_name"]
+                scores[cname] = scores.get(cname, 0.0) + max(o["conf"], 0.05)
+
         veh["road"] = road
         veh["last_seen"] = frame_idx
         veh["hits"] += 1
         veh["conf"] = best["conf"]
-        veh["class_name"] = best["class_name"]
+        veh["class_name"] = max(scores.items(), key=lambda kv: kv[1])[0] if scores else best["class_name"]
         veh["active_s"] = obs_s["bbox"] if obs_s else None
         veh["active_n"] = obs_n["bbox"] if obs_n else None
         for o in (obs_s, obs_n):
@@ -433,15 +574,53 @@ class DynamicMultiCameraTracker:
             bx = obs_n["bbox"]
             veh["history_bboxes_composite"][frame_idx] = (bx[0] + pane_w, bx[1], bx[2] + pane_w, bx[3])
 
-        if veh["id"] is None and veh["hits"] >= self.min_hits:
+        if veh["id"] is None and self._can_confirm(veh):
             veh["id"] = self.next_id
             self.next_id += 1
+        return None
 
-    def _expire(self, frame_idx: int) -> None:
+    def _split_reversed_bind(
+        self,
+        veh: Dict[str, Any],
+        pv: Dict[str, Any],
+        cam_obs: Dict[str, Dict[str, Any]],
+        dt: float,
+        pane_w: int,
+    ) -> Tuple[int, Dict[str, Dict[str, Any]], bool]:
+        """Detach a newly linked local track that turned out to move opposite to ``veh``."""
+        cam, lid = pv["cam"], pv["local_id"]
+        other_cam = "north" if cam == "south" else "south"
+        del veh["trajectory_road"][pv["start_traj_len"]:]
+        for f in [k for k in veh["history_bboxes_composite"] if k >= pv["start_frame"]]:
+            del veh["history_bboxes_composite"][f]
+        veh["road"] = pv["prev_road"]
+        veh["vel"] = pv["prev_vel"]
+        veh["last_seen"] = pv["prev_last_seen"]
+        veh["hits"] = pv["prev_hits"]
+        veh["active_s"] = None
+        veh["active_n"] = None
+        if lid in veh["local_ids"][cam]:
+            veh["local_ids"][cam].remove(lid)
+        veh["_pending_verify"] = None
+
+        first_obs, first_f, _ = pv["pts"][0]
+        new_key = self._create_vehicle(first_obs, first_f)
+        self._local_to_key[(cam, lid)] = new_key
+        new_veh = self._vehicles[new_key]
+        for pt_obs, pt_f, _ in pv["pts"]:
+            self._apply_observation(new_veh, {cam: pt_obs}, pt_f, dt, pane_w)
+
+        keep_orig = other_cam in cam_obs and cam_obs[other_cam] is not None
+        if keep_orig:
+            self._apply_observation(veh, {other_cam: cam_obs[other_cam]}, pv["pts"][-1][1], dt, pane_w)
+        return new_key, {cam: pv["pts"][-1][0]}, keep_orig
+
+    def _expire(self, frame_idx: int, dt: float = 0.05) -> None:
+        unconfirmed_max_gap = max(5, int(round(self.RECENT_LOST_S / max(dt, 1e-3))))
         expired = []
         for key, veh in self._vehicles.items():
             gap = frame_idx - veh["last_seen"]
-            if veh["id"] is None and gap > 5:
+            if veh["id"] is None and gap > unconfirmed_max_gap:
                 expired.append(key)  # unconfirmed vehicle that vanished
             elif gap > self.max_age:
                 self.completed_tracks[str(veh["id"])] = veh

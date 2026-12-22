@@ -93,6 +93,11 @@ def test_incomplete_trips_are_not_judged(engine):
     assert engine.evaluate(ring_only)["label"] == "TRANSIT_INCOMPLETE"
     assert engine.evaluate(path[:3])["label"] == "INSUFFICIENT_DATA"
 
+    # A stray exit-zone point BEFORE entering the ring must not count as the vehicle's exit
+    entry_splitter_tip = [(-23.77, -0.07), (-23.49, 0.10), (-20.97, 5.67), (-20.12, 6.55), (-19.05, 7.66), (-18.64, 8.07)]
+    res = engine.evaluate(entry_splitter_tip)
+    assert res["label"] == "TRANSIT_INCOMPLETE" and res["features"]["exit_leg"] is None
+
 
 def test_verdict_has_what_the_pipeline_and_overlay_show(engine):
     lm = engine.lane_map

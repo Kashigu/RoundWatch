@@ -12,6 +12,7 @@ from roundwatch.bench.lane_compliance.labels import (
     realized_label,
 )
 from roundwatch.bench.lane_compliance.scenario import (
+    BLINKER_MODELS,
     LABELS,
     ScenarioVehicle,
     generate_scenario,
@@ -60,6 +61,43 @@ def test_save_and_load_round_trip(tmp_path):
     assert meta["seed"] == 5 and set(meta["label_counts"]) == set(LABELS)
     with pytest.raises(FileExistsError):
         save_scenario(scenario, root=tmp_path)
+
+
+def test_uses_blinker_share_is_exact_and_independent_of_the_label():
+    scenario = generate_scenario("x", 21, duration_s=900, no_blinker_share=0.5)
+    without = [v for v in scenario.vehicles if not v.uses_blinker]
+    assert abs(len(without) - len(scenario.vehicles) / 2) <= 1
+    # every lane-use class has cars with and without blinkers
+    assert {v.label for v in without} == set(LABELS)
+    assert {v.label for v in scenario.vehicles if v.uses_blinker} == set(LABELS)
+
+
+def test_uses_blinker_share_changes_nothing_else():
+    def without_blinker_column(scenario):
+        return [(v.vid, v.depart, v.entry, v.exit_number, v.lane, v.behaviour, v.model, v.label)
+                for v in scenario.vehicles]
+
+    everyone = generate_scenario("x", 9, no_blinker_share=0.0)
+    half = generate_scenario("x", 9, no_blinker_share=0.5)
+    assert all(v.uses_blinker for v in everyone.vehicles)
+    assert without_blinker_column(everyone) == without_blinker_column(half)
+
+
+def test_default_models_all_show_blinkers():
+    scenario = generate_scenario("x", 4, duration_s=600)
+    assert {v.model for v in scenario.vehicles} <= set(BLINKER_MODELS)
+
+
+def test_uses_blinker_round_trip_and_older_scenarios_default_to_yes(tmp_path):
+    scenario = generate_scenario("s1", 6)
+    folder = save_scenario(scenario, root=tmp_path)
+    assert load_scenario(folder).vehicles == scenario.vehicles
+    rows = (folder / "vehicles.csv").read_text(encoding="utf-8").splitlines()
+    assert rows[0].endswith(",uses_blinker") and {row.rsplit(",", 1)[1] for row in rows[1:]} == {"yes", "no"}
+    # a scenario written before the column existed (s101, s102): every car uses its blinkers
+    old_rows = [row.rsplit(",", 1)[0] for row in rows]
+    (folder / "vehicles.csv").write_text("\n".join(old_rows) + "\n", encoding="utf-8")
+    assert all(v.uses_blinker for v in load_scenario(folder).vehicles)
 
 
 def test_invalid_vehicle_is_rejected():
@@ -172,6 +210,8 @@ def test_compile_writes_runnable_files(tmp_path):
     compiled = json.loads((tmp_path / "compiled.json").read_text(encoding="utf-8"))
     assert cfg.exists() and routes.count("<vehicle ") == len(scenario.vehicles)
     assert "__outer_misuse" in routes
+    without_blinker = sum(1 for v in scenario.vehicles if not v.uses_blinker)
+    assert without_blinker > 0 and routes.count('<param key="uses_blinker" value="no"/>') == without_blinker
     # Town03 has 3 legs: scenario leg 3 is spread over the map's legs.
     assert {v["entry_leg"] for v in compiled["vehicles"]} <= {"R28", "R30", "R8"}
     assert compiled["ring_junctions"]
