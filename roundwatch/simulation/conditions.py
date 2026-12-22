@@ -112,7 +112,7 @@ class PoleSway:
     """
 
     amplitude_deg: float = 0.5
-    pole_height: float = 11.5
+    pole_height: float = 12.0
     natural_freq_hz: float = 1.1
     gust_period_s: float = 6.0
     seed: int = 0

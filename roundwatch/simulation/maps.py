@@ -89,8 +89,8 @@ MAPS: Dict[str, MapSpec] = {
         sumo_cfg="assets/sumo/roundabout.sumocfg",
         sumo_net="assets/sumo/Town03.net.xml",
         carla_town="Town03_Opt",
-        cam_south=CameraPose((0.71, -26.2, 11.5), (-28.0, 88.0, 0.0)),
-        cam_north=CameraPose((-2.31, 27.2, 11.5), (-28.0, -80.0, 0.0)),
+        cam_south=CameraPose((0.71, -26.2, 12.0), (-29.0, 88.0, 0.0)),
+        cam_north=CameraPose((-2.31, 27.2, 12.0), (-29.0, -80.0, 0.0)),
         # Four roads named after their OpenDRIVE road ids, but only three exits: road 61 (west)
         # is entry-only. Its outbound lane (-61) is reached by a right turn from R28's approach
         # (-25) before the ring; nothing in the ring connects to it. R28 and R61 both join the
@@ -111,8 +111,8 @@ MAPS: Dict[str, MapSpec] = {
         sumo_net="assets/sumo/roundabout_2lane/roundabout_2lane.net.xml",
         xodr="assets/sumo/roundabout_2lane/roundabout_2lane.xodr",
         # Poles on the centre line of the south / north approaches, 30 m from the centre
-        cam_south=CameraPose((0.0, -30.0, 11.5), (-28.0, 90.0, 0.0)),
-        cam_north=CameraPose((0.0, 30.0, 11.5), (-28.0, -90.0, 0.0)),
+        cam_south=CameraPose((0.0, -30.0, 12.0), (-29.0, 90.0, 0.0)),
+        cam_north=CameraPose((0.0, 30.0, 12.0), (-29.0, -90.0, 0.0)),
         # Leg names follow SUMO (+y = north), the cameras CARLA (-y = "south"): cam_south stands on leg N.
         legs=(LegSpec("E", "in_E", "out_E"), LegSpec("N", "in_N", "out_N"),
               LegSpec("W", "in_W", "out_W"), LegSpec("S", "in_S", "out_S")),
@@ -130,8 +130,8 @@ MAPS: Dict[str, MapSpec] = {
         xodr="assets/sumo/roundabout_oval/roundabout_oval.xodr",
         # Centre CARLA (150, 90). Poles on the splitter islands of SUMO legs N and S, 8 m beyond the
         # ring's outer edge (30.4 m from the centre), looking at the centre.
-        cam_south=CameraPose((144.73, 60.10, 11.5), (-28.0, 80.0, 0.0)),
-        cam_north=CameraPose((155.27, 119.90, 11.5), (-28.0, -100.0, 0.0)),
+        cam_south=CameraPose((144.73, 60.10, 12.0), (-29.0, 80.0, 0.0)),
+        cam_north=CameraPose((155.27, 119.90, 12.0), (-29.0, -100.0, 0.0)),
         legs=(LegSpec("E", "in_E", "out_E"), LegSpec("N", "in_N", "out_N"),
               LegSpec("W", "in_W", "out_W"), LegSpec("S", "in_S", "out_S")),
         ring_edges=("ring_EN", "ring_NW", "ring_WS", "ring_SE"),

@@ -80,8 +80,8 @@ def test_botsort_tracker_survives_short_occlusion():
 
 def test_pixel_to_road_ray_projection():
     """Verify camera viewport ray-plane intersection with ground Z=0."""
-    cam_pos_s = [0.71, -26.2, 11.5]
-    cam_rot_s = [-28.0, 88.0, 0.0]
+    cam_pos_s = [0.71, -26.2, 12.0]
+    cam_rot_s = [-29.0, 88.0, 0.0]
 
     # Center-bottom of camera viewport (looking forward into roundabout)
     pt = pixel_to_road_ray(640, 500, cam_pos_s, cam_rot_s, fov=90.0, w=1280, h=720)
@@ -92,8 +92,8 @@ def test_pixel_to_road_ray_projection():
     assert -25.0 <= ry <= 40.0
 
 
-CAM_S = ([0.71, -26.2, 11.5], [-28.0, 88.0, 0.0])
-CAM_N = ([-2.31, 27.2, 11.5], [-28.0, -80.0, 0.0])
+CAM_S = ([0.71, -26.2, 12.0], [-29.0, 88.0, 0.0])
+CAM_N = ([-2.31, 27.2, 12.0], [-29.0, -80.0, 0.0])
 
 
 def _bbox_for_road_point(cam, x, y, w=1280, h=720, half=30):
@@ -189,8 +189,8 @@ def _fast_bbox_for_road_point(cam, x, y, w=1280, h=720, half=30):
 
 def test_entering_vehicle_curving_onto_ring_keeps_id():
     """An entering vehicle occluded behind the central island keeps its ID when curving onto the ring."""
-    cam_s = ([0.0, -30.0, 11.5], [-28.0, 90.0, 0.0])
-    cam_n = ([0.0, 30.0, 11.5], [-28.0, -90.0, 0.0])
+    cam_s = ([0.0, -30.0, 12.0], [-29.0, 90.0, 0.0])
+    cam_n = ([0.0, 30.0, 12.0], [-29.0, -90.0, 0.0])
     tracker = DynamicMultiCameraTracker(*cam_s, *cam_n, max_age_frames=60, min_hits=2,
                                         roi_center=(0.0, 0.0), roi_radius=60.0)
     dt = 1.0 / 30.0
@@ -220,8 +220,8 @@ def test_entering_vehicle_curving_onto_ring_keeps_id():
 
 def test_leaving_car_slowed_at_border_does_not_pass_id_to_entering_car():
     """A leaving car that clips/slows at the FOV edge at 30 FPS does not pass its ID to an entering car."""
-    cam_s = ([0.0, -30.0, 11.5], [-28.0, 90.0, 0.0])
-    cam_n = ([0.0, 30.0, 11.5], [-28.0, -90.0, 0.0])
+    cam_s = ([0.0, -30.0, 12.0], [-29.0, 90.0, 0.0])
+    cam_n = ([0.0, 30.0, 12.0], [-29.0, -90.0, 0.0])
     tracker = DynamicMultiCameraTracker(*cam_s, *cam_n, max_age_frames=60, min_hits=2,
                                         roi_center=(0.0, 0.0), roi_radius=60.0)
     dt = 1.0 / 30.0
@@ -251,8 +251,8 @@ def test_leaving_car_slowed_at_border_does_not_pass_id_to_entering_car():
 
 def test_opposite_direction_bind_is_split_by_reversal_guard():
     """If a new local track links across a gap and drives opposite to the old track, it is split."""
-    cam_s = ([0.0, -30.0, 11.5], [-28.0, 90.0, 0.0])
-    cam_n = ([0.0, 30.0, 11.5], [-28.0, -90.0, 0.0])
+    cam_s = ([0.0, -30.0, 12.0], [-29.0, 90.0, 0.0])
+    cam_n = ([0.0, 30.0, 12.0], [-29.0, -90.0, 0.0])
     tracker = DynamicMultiCameraTracker(*cam_s, *cam_n, max_age_frames=60, min_hits=2,
                                         roi_center=(0.0, 0.0), roi_radius=60.0)
     dt = 1.0 / 30.0

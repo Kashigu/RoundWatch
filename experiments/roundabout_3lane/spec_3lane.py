@@ -19,8 +19,8 @@ LEGS = tuple(LegSpec(name, f"in_{name}", f"out_{name}") for name, _, _ in DESIGN
 # Poles on the splitter islands of SUMO legs N and S, 40 m from the centre (8 m beyond the ring's
 # outer edge, like roundabout_oval), same height / pitch / FOV as the other maps. Leg names follow
 # SUMO (+y = north), the cameras CARLA (-y = "south"): cam_south stands on leg N.
-CAM_SOUTH = CameraPose((0.0, -40.0, 11.5), (-28.0, 90.0, 0.0))
-CAM_NORTH = CameraPose((0.0, 40.0, 11.5), (-28.0, -90.0, 0.0))
+CAM_SOUTH = CameraPose((0.0, -40.0, 12.0), (-29.0, 90.0, 0.0))
+CAM_NORTH = CameraPose((0.0, 40.0, 12.0), (-29.0, -90.0, 0.0))
 
 
 def make_spec(seed: int = 101, out_dir: Path = OUT_DIR) -> MapSpec:

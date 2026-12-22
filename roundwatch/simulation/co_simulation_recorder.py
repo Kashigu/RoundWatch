@@ -143,11 +143,11 @@ class CarlaSumoCoSimulationRecorder:
 
         # Mount dual cameras on the exact physical high-mast light poles (BP_HighwayLight_multiple)
         # South pole on entrance splitter island (0.71, -28.33), North pole on exit splitter island (-2.31, 29.31)
-        cam_pos_south = (0.71, -26.2, 11.5)
-        cam_rot_south = (-28.0, 88.0, 0.0)
+        cam_pos_south = (0.71, -26.2, 12.0)
+        cam_rot_south = (-29.0, 88.0, 0.0)
 
-        cam_pos_north = (-2.31, 27.2, 11.5)
-        cam_rot_north = (-28.0, -80.0, 0.0)
+        cam_pos_north = (-2.31, 27.2, 12.0)
+        cam_rot_north = (-29.0, -80.0, 0.0)
 
         self.camera_rig_south = CameraRig(self.world, image_size=(1920, 1080), fov=90.0)
         # sensor_tick=0: render on every synchronous world tick. Matching the
