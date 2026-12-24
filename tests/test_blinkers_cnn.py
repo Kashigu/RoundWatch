@@ -94,7 +94,7 @@ def test_train_then_evaluate(tmp_path, capsys):
     weights = tmp_path / "cnn.pt"
     train.main(["--dataset", str(tmp_path / "data"), "--epochs", "1", "--batch", "4", "--device", "cpu",
                 "--out", str(weights)])
-    assert len(json.loads(weights.with_suffix(".json").read_text())["history"]) == 1
+    assert len(json.loads(train.report_path(weights).read_text())["history"]) == 1
     assert 0.5 <= load_model(weights, torch.device("cpu"))[1] < 1
     evaluate.main(["--dataset", str(tmp_path / "data"), "--weights", str(weights), "--split", "val",
                    "--device", "cpu"])

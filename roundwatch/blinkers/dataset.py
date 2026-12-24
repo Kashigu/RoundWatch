@@ -11,8 +11,10 @@ without touching what is already there, and removed by deleting their folder:
         lane_changes/<car>_f<frame>_<camera>_<on|off>/
 
 Labels come from comparing the two runs: a lamp is lit where the picture is more amber with blinkers on.
-Crops of small cars and crops with only a few amber pixels are left out. Every lit crop is saved with its
-twin from the run without blinkers, which differs only in the lamp.
+Amber is more red and more green; red alone is a tail light that rendered a little differently. Left out are
+crops of small cars, crops with only a few amber pixels or only red ones, and crops where one run's image is
+a step late (the whole car differs, not just the lamp). Every lit crop is saved with its twin from the run
+without blinkers, which differs only in the lamp.
 
 The lane change windows test the whole rule (any lit frame -> the car signalled). They hold every size,
 with vis_px, so that "too small to tell" can be tested too; "off" windows are the cars that did not signal.
@@ -47,7 +49,10 @@ CAMERA_NAMES = ("south", "north")
 SPLITS = ("train", "val", "test")
 DEFAULT_MIN_CAR_PX = 8000  # smaller cars rarely show their lamp (measured on roundabout_2lane, ClearNoon)
 MIN_LAMP_PX = 5  # amber pixels for "lit"; 0 is "unlit"; anything between is left out
-AMBER_GAIN = 40  # a pixel is amber when (red - blue) is this much higher with blinkers on
+AMBER_GAIN = 40  # a pixel may be a lamp when (red - blue) is this much higher with blinkers on
+LAMP_GREEN_GAIN = 20  # and it is one when green is this much higher too (red tail lights gain no green)
+PIXEL_CHANGE = 25  # grey levels between the runs that make a pixel "changed"
+MAX_CHANGED_SHARE = 0.05  # above this share of changed pixels the runs are out of step (normal < 0.015, late > 0.07)
 CROP_MARGIN = 0.10  # added on each side, as a share of the box
 LIT_FRAME_GAP = 3  # frames between two saved lit crops of the same car and camera
 UNLIT_FRAME_GAP = 20  # the same for unlit crops (besides the twins)
@@ -130,6 +135,19 @@ def _amber_mask(crop_on: np.ndarray, crop_off: np.ndarray) -> np.ndarray:
     return red_minus_blue_on - red_minus_blue_off > AMBER_GAIN
 
 
+def _lamp_mask(crop_on: np.ndarray, crop_off: np.ndarray) -> np.ndarray:
+    """The amber pixels that also gained green: a lit blinker, not a red tail light."""
+    green_gain = crop_on[:, :, 1].astype(np.int16) - crop_off[:, :, 1]
+    return _amber_mask(crop_on, crop_off) & (green_gain > LAMP_GREEN_GAIN)
+
+
+def _out_of_step(crop_on: np.ndarray, crop_off: np.ndarray) -> bool:
+    """Whether the car is in another place in the two images, so that they cannot be compared."""
+    grey_on, grey_off = (cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) for crop in (crop_on, crop_off))
+    changed = (cv2.absdiff(grey_on, grey_off) > PIXEL_CHANGE) & ~_lamp_mask(crop_on, crop_off)
+    return float(changed.mean()) > MAX_CHANGED_SHARE
+
+
 def _lamp_state(amber: np.ndarray, crop_box: Sequence[int], blinker_on: bool, other_boxes: list) -> tuple[str, int]:
     """("lit" / "unlit" / "unclear", lamp pixels) of one crop.
 
@@ -144,6 +162,17 @@ def _lamp_state(amber: np.ndarray, crop_box: Sequence[int], blinker_on: bool, ot
                   max(0, left - crop_left):max(0, right - crop_left)] = False
     lamp_px = int(own_amber.sum())
     return "lit" if blinker_on and lamp_px >= MIN_LAMP_PX else "unclear", lamp_px
+
+
+def _compare_crops(crop_on: np.ndarray, crop_off: np.ndarray, crop_box: Sequence[int], blinker_on: bool,
+                   other_boxes: list) -> tuple[str, int]:
+    """("lit" / "unlit" / "unclear" / "out_of_step", lamp pixels) of one crop, from its image in both runs."""
+    if _out_of_step(crop_on, crop_off):
+        return "out_of_step", 0
+    lamp, lamp_px = _lamp_state(_lamp_mask(crop_on, crop_off), crop_box, blinker_on, other_boxes)
+    if lamp == "unlit" and _amber_mask(crop_on, crop_off).any():
+        return "unclear", 0  # something changed, but it is not clearly a lamp
+    return lamp, lamp_px
 
 
 # ---------------------------------------------------------------------------------------------
@@ -204,12 +233,12 @@ def _extract_crops(recording: Path, frames: dict, folder: Path, min_car_px: int)
                 height, width = run_images["on"].shape[:2]
                 crop_box = _crop_box(_visible_box(vehicle, camera), width, height)
                 left, top, right, bottom = crop_box
-                amber = _amber_mask(*(run_images[run][top:bottom, left:right] for run in RUNS))
+                crops = [run_images[run][top:bottom, left:right] for run in RUNS]
                 other_boxes = [_visible_box(other, camera) for other in frame_on["vehicles"]
                                if other["sumo_id"] != vehicle["sumo_id"] and other["blinker_shown"]
                                and _visible_box(other, camera)]
                 blinker_side = vehicle["blinker_shown"]
-                lamp, lamp_px = _lamp_state(amber, crop_box, bool(blinker_side), other_boxes)
+                lamp, lamp_px = _compare_crops(*crops, crop_box, bool(blinker_side), other_boxes)
                 details = {"sumo_id": vehicle["sumo_id"], "model": vehicle["type"], "camera": camera,
                            "frame": frame_index, "vis_px": vehicle[camera]["vis_px"]}
                 state_in_run = {"on": (lamp, lamp_px), "off": ("unlit", 0)}
@@ -230,7 +259,7 @@ def _extract_crops(recording: Path, frames: dict, folder: Path, min_car_px: int)
                 if not blinker_side:
                     counts["no_blinker"] += 1
                     counts["false_alarms"] += int(lamp_px >= MIN_LAMP_PX)
-                if lamp == "unclear":
+                if lamp not in ("lit", "unlit"):
                     continue
                 key = (vehicle["sumo_id"], camera, lamp)
                 frame_gap = LIT_FRAME_GAP if lamp == "lit" else UNLIT_FRAME_GAP
@@ -256,6 +285,8 @@ def _source_info(recording: Path, name: str, split: str, meta: dict, min_car_px:
         "seed": _read_json(pair_file).get("seed") if pair_file.is_file() else None,
         "width": meta["width"], "height": meta["height"], "recording": recording.as_posix(),
         "settings": {"min_car_px": min_car_px, "min_lamp_px": MIN_LAMP_PX, "amber_gain": AMBER_GAIN,
+                     "lamp_green_gain": LAMP_GREEN_GAIN, "pixel_change": PIXEL_CHANGE,
+                     "max_changed_share": MAX_CHANGED_SHARE,
                      "crop_margin": CROP_MARGIN, "lit_frame_gap": LIT_FRAME_GAP,
                      "unlit_frame_gap": UNLIT_FRAME_GAP, "window_frames": WINDOW_FRAMES},
         "lit": labels["lit"], "unlit": labels["unlit"],

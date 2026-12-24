@@ -132,3 +132,27 @@ def test_amber_of_another_signalling_car_is_not_a_lit_lamp():
     assert dataset._lamp_state(amber, crop_box, True, []) == ("lit", 16)
     assert dataset._lamp_state(amber, crop_box, True, [[105, 105, 120, 120]]) == ("unclear", 0)
     assert dataset._lamp_state(amber, crop_box, False, []) == ("unclear", 16)
+
+
+def crop_with(color, rows=slice(20, 24), columns=slice(20, 24)) -> np.ndarray:
+    crop = np.full((50, 50, 3), 90, np.uint8)
+    crop[rows, columns] = color
+    return crop
+
+
+def test_a_red_tail_light_is_not_a_lit_lamp():
+    crop_off, crop_box = crop_with((90, 90, 90)), (0, 0, 50, 50)
+    assert dataset._compare_crops(crop_with(AMBER_BGR), crop_off, crop_box, True, []) == ("lit", 16)
+    assert dataset._compare_crops(crop_with((40, 40, 255)), crop_off, crop_box, True, []) == ("unclear", 0)
+    assert dataset._compare_crops(crop_off, crop_off, crop_box, True, []) == ("unlit", 0)
+
+
+def test_a_frame_where_the_runs_are_out_of_step_is_left_out(recording, tmp_path):
+    lit_frame = 1
+    car_elsewhere = np.full((HEIGHT, WIDTH, 3), 90, np.uint8)
+    car_elsewhere[60:120, 110:160] = 200
+    car_elsewhere[LAMP] = AMBER_BGR
+    cv2.imwrite(str(recording / "on" / "south" / f"{lit_frame:06d}.jpg"), car_elsewhere)
+    source = dataset.add_recording(recording, "train", dataset_dir=tmp_path / "dataset")
+    assert source["counts"]["big_enough_out_of_step"] == 1
+    assert str(lit_frame) not in {sample["frame"] for sample in dataset.load_samples(tmp_path / "dataset")}
