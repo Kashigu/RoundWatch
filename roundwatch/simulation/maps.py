@@ -94,7 +94,7 @@ MAPS: Dict[str, MapSpec] = {
         # Four roads named after their OpenDRIVE road ids, but only three exits: road 61 (west)
         # is entry-only. Its outbound lane (-61) is reached by a right turn from R28's approach
         # (-25) before the ring; nothing in the ring connects to it. R28 and R61 both join the
-        # ring on edge -13. See work/guides/maps_explained.html.
+        # ring on edge -13.
         legs=(LegSpec("R28", "28", "-28"), LegSpec("R61", "61", None),
               LegSpec("R30", "30", "-30"), LegSpec("R8", "-8", "8")),
         ring_edges=("-10", "-11", "-13", "-14", "-35", "-36", "-37", "-9"),

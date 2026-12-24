@@ -1,0 +1,392 @@
+{
+ "vehicle.ford.crown": {
+  "bp": "vehicle.ford.crown",
+  "dist_m": 13,
+  "box": [
+   370,
+   196
+  ],
+  "lit_px_max": 90,
+  "dark_px_min": 13,
+  "period_s": 1.0,
+  "duty_on": 0.4,
+  "pattern": "##...........#########.............#######............########.............#######...........#######"
+ },
+ "vehicle.lincoln.mkz_2020": {
+  "bp": "vehicle.lincoln.mkz_2020",
+  "dist_m": 13,
+  "box": [
+   342,
+   191
+  ],
+  "lit_px_max": 26,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.35,
+  "pattern": ".....#######..............######.............#######..............#######............########......."
+ },
+ "vehicle.dodge.charger_2020": {
+  "bp": "vehicle.dodge.charger_2020",
+  "dist_m": 13,
+  "box": [
+   350,
+   196
+  ],
+  "lit_px_max": 6,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.15,
+  "pattern": "..........###..................###................###..................###................###......."
+ },
+ "vehicle.nissan.patrol_2021": {
+  "bp": "vehicle.nissan.patrol_2021",
+  "dist_m": 13,
+  "box": [
+   395,
+   234
+  ],
+  "lit_px_max": 35,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.32,
+  "pattern": "..######.............#######..............######.............#######..............######............"
+ },
+ "vehicle.volkswagen.t2": {
+  "bp": "vehicle.volkswagen.t2",
+  "dist_m": 13,
+  "box": [
+   329,
+   223
+  ],
+  "lit_px_max": 48,
+  "dark_px_min": 41,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.volkswagen.t2_2021": {
+  "bp": "vehicle.volkswagen.t2_2021",
+  "dist_m": 13,
+  "box": [
+   321,
+   209
+  ],
+  "lit_px_max": 0,
+  "dark_px_min": 0,
+  "period_s": null,
+  "duty_on": 0.0,
+  "pattern": "...................................................................................................."
+ },
+ "vehicle.ford.ambulance": {
+  "bp": "vehicle.ford.ambulance",
+  "dist_m": 13,
+  "box": [
+   452,
+   268
+  ],
+  "lit_px_max": 511,
+  "dark_px_min": 470,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.mercedes.sprinter": {
+  "bp": "vehicle.mercedes.sprinter",
+  "dist_m": 13,
+  "box": [
+   418,
+   255
+  ],
+  "lit_px_max": 42,
+  "dark_px_min": 14,
+  "period_s": 1.0,
+  "duty_on": 0.44,
+  "pattern": "#####............##########..........########............##########..........########............###"
+ },
+ "vehicle.dodge.charger_police_2020": {
+  "bp": "vehicle.dodge.charger_police_2020",
+  "dist_m": 13,
+  "box": [
+   366,
+   204
+  ],
+  "lit_px_max": 15,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.22,
+  "pattern": ".............####................####...............#####.................#####..............####..."
+ },
+ "vehicle.carlamotors.firetruck": {
+  "bp": "vehicle.carlamotors.firetruck",
+  "dist_m": 13,
+  "box": [
+   619,
+   375
+  ],
+  "lit_px_max": 3254,
+  "dark_px_min": 3182,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.mini.cooper_s_2021": {
+  "bp": "vehicle.mini.cooper_s_2021",
+  "dist_m": 13,
+  "box": [
+   331,
+   213
+  ],
+  "lit_px_max": 12,
+  "dark_px_min": 3,
+  "period_s": 0.23,
+  "duty_on": 0.28,
+  "pattern": "...#....#..#....#.##....#..#....#..#......##....#..#....#..#....#.##......##....#.##.......#.#....##"
+ },
+ "vehicle.mercedes.coupe_2020": {
+  "bp": "vehicle.mercedes.coupe_2020",
+  "dist_m": 13,
+  "box": [
+   328,
+   186
+  ],
+  "lit_px_max": 23,
+  "dark_px_min": 0,
+  "period_s": 1.01,
+  "duty_on": 0.26,
+  "pattern": ".........######...............#####...............#####...............#####...............#####....."
+ },
+ "vehicle.dodge.charger_police": {
+  "bp": "vehicle.dodge.charger_police",
+  "dist_m": 13,
+  "box": [
+   352,
+   202
+  ],
+  "lit_px_max": 40,
+  "dark_px_min": 29,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.lincoln.mkz_2017": {
+  "bp": "vehicle.lincoln.mkz_2017",
+  "dist_m": 13,
+  "box": [
+   349,
+   204
+  ],
+  "lit_px_max": 3,
+  "dark_px_min": 0,
+  "period_s": null,
+  "duty_on": 0.01,
+  "pattern": ".........#.........................................................................................."
+ },
+ "vehicle.audi.etron": {
+  "bp": "vehicle.audi.etron",
+  "dist_m": 13,
+  "box": [
+   346,
+   206
+  ],
+  "lit_px_max": 21,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.29,
+  "pattern": ".......######..............#####...............######..............######..............######......."
+ },
+ "vehicle.tesla.cybertruck": {
+  "bp": "vehicle.tesla.cybertruck",
+  "dist_m": 13,
+  "box": [
+   443,
+   252
+  ],
+  "lit_px_max": 0,
+  "dark_px_min": 0,
+  "period_s": null,
+  "duty_on": 0.0,
+  "pattern": "...................................................................................................."
+ },
+ "vehicle.audi.a2": {
+  "bp": "vehicle.audi.a2",
+  "dist_m": 13,
+  "box": [
+   274,
+   183
+  ],
+  "lit_px_max": 12,
+  "dark_px_min": 7,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.audi.tt": {
+  "bp": "vehicle.audi.tt",
+  "dist_m": 13,
+  "box": [
+   303,
+   188
+  ],
+  "lit_px_max": 9,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.25,
+  "pattern": ".#####................####..............######................#####..............#####.............."
+ },
+ "vehicle.carlamotors.carlacola": {
+  "bp": "vehicle.carlamotors.carlacola",
+  "dist_m": 13,
+  "box": [
+   390,
+   272
+  ],
+  "lit_px_max": 27231,
+  "dark_px_min": 27082,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.chevrolet.impala": {
+  "bp": "vehicle.chevrolet.impala",
+  "dist_m": 13,
+  "box": [
+   373,
+   199
+  ],
+  "lit_px_max": 26,
+  "dark_px_min": 0,
+  "period_s": 1.0,
+  "duty_on": 0.23,
+  "pattern": "..#####................####...............#####................####...............#####............."
+ },
+ "vehicle.ford.mustang": {
+  "bp": "vehicle.ford.mustang",
+  "dist_m": 13,
+  "box": [
+   331,
+   183
+  ],
+  "lit_px_max": 12,
+  "dark_px_min": 4,
+  "period_s": 0.53,
+  "duty_on": 0.79,
+  "pattern": "..#####.########################.#######################.##############..###.##...#.###......##..##."
+ },
+ "vehicle.jeep.wrangler_rubicon": {
+  "bp": "vehicle.jeep.wrangler_rubicon",
+  "dist_m": 13,
+  "box": [
+   288,
+   204
+  ],
+  "lit_px_max": 1,
+  "dark_px_min": 0,
+  "period_s": null,
+  "duty_on": 0.0,
+  "pattern": "...................................................................................................."
+ },
+ "vehicle.micro.microlino": {
+  "bp": "vehicle.micro.microlino",
+  "dist_m": 13,
+  "box": [
+   179,
+   152
+  ],
+  "lit_px_max": 0,
+  "dark_px_min": 0,
+  "period_s": null,
+  "duty_on": 0.0,
+  "pattern": "...................................................................................................."
+ },
+ "vehicle.mini.cooper_s": {
+  "bp": "vehicle.mini.cooper_s",
+  "dist_m": 13,
+  "box": [
+   282,
+   188
+  ],
+  "lit_px_max": 4,
+  "dark_px_min": 0,
+  "period_s": 0.36,
+  "duty_on": 0.17,
+  "pattern": "#.#........................#....#.......#...............#.......#..#....#..#...#...#.#.##......##..."
+ },
+ "vehicle.mitsubishi.fusorosa": {
+  "bp": "vehicle.mitsubishi.fusorosa",
+  "dist_m": 13,
+  "box": [
+   778,
+   459
+  ],
+  "lit_px_max": 634,
+  "dark_px_min": 520,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.nissan.micra": {
+  "bp": "vehicle.nissan.micra",
+  "dist_m": 13,
+  "box": [
+   270,
+   182
+  ],
+  "lit_px_max": 4,
+  "dark_px_min": 1,
+  "period_s": 0.23,
+  "duty_on": 0.44,
+  "pattern": "##.#.###...#..##..#...#...##.##...#..##.......##..#..#.#.....###.....####....####..#.####..#.####..."
+ },
+ "vehicle.nissan.patrol": {
+  "bp": "vehicle.nissan.patrol",
+  "dist_m": 13,
+  "box": [
+   332,
+   210
+  ],
+  "lit_px_max": 9,
+  "dark_px_min": 6,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.seat.leon": {
+  "bp": "vehicle.seat.leon",
+  "dist_m": 13,
+  "box": [
+   301,
+   184
+  ],
+  "lit_px_max": 5,
+  "dark_px_min": 3,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ },
+ "vehicle.tesla.model3": {
+  "bp": "vehicle.tesla.model3",
+  "dist_m": 13,
+  "box": [
+   344,
+   203
+  ],
+  "lit_px_max": 16,
+  "dark_px_min": 5,
+  "period_s": 0.31,
+  "duty_on": 0.68,
+  "pattern": "#######################....#..##.#.#########..#.....###########.#..#.......###########..#....#.#####"
+ },
+ "vehicle.toyota.prius": {
+  "bp": "vehicle.toyota.prius",
+  "dist_m": 13,
+  "box": [
+   324,
+   197
+  ],
+  "lit_px_max": 24,
+  "dark_px_min": 20,
+  "period_s": null,
+  "duty_on": 1.0,
+  "pattern": "####################################################################################################"
+ }
+}

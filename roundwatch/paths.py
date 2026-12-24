@@ -15,6 +15,11 @@ SUMO_DIR = ASSETS_DIR / "sumo"                      # SUMO networks / routes / O
 SCENARIOS_DIR = ASSETS_DIR / "scenarios"            # benchmark traffic scenarios (+ compiled per map)
 BOTSORT_CFG = CONFIGS_DIR / "botsort.yaml"
 
+# Recordings and datasets worth keeping: git-ignored, but slow to make again. New datasets go here.
+DATA_DIR = PROJECT_ROOT / "data"
+BLINKER_RECORDINGS_DIR = DATA_DIR / "blinkers" / "recordings"  # same traffic with and without blinkers
+BLINKER_DATASET_DIR = DATA_DIR / "blinkers" / "dataset"        # lit / unlit crops, one folder per recording
+
 # Everything under WORK_DIR is generated and git-ignored: deleting it loses nothing that cannot
 # be re-created.
 MODELS_DIR = PROJECT_ROOT / "models"                # YOLO + classifier weights (*.pt git-ignored)

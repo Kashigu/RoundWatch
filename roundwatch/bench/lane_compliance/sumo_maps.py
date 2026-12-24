@@ -30,6 +30,7 @@ from typing import Dict, List, Sequence, Tuple
 from roundwatch.bench.lane_compliance.scenario import Scenario, ScenarioVehicle, load_scenario, scenario_dir
 from roundwatch.paths import PROJECT_ROOT, configure_sumo_environment
 from roundwatch.simulation.maps import MAPS, MapSpec
+from roundwatch.simulation.vehicle_lights import USES_BLINKER_PARAM
 
 
 def _sumolib():
@@ -99,6 +100,14 @@ _MODEL_PARAMS = {
     "vehicle.mini.cooper_s": 'vClass="passenger" length="3.8" width="1.8" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
     "vehicle.carlamotors.carlacola": 'vClass="truck" length="5.3" width="2.6" maxSpeed="11.1" accel="1.2" decel="3.0" minGap="3.0" tau="1.5"',
     "vehicle.yamaha.yzf": 'vClass="motorcycle" length="2.2" width="0.8" maxSpeed="13.9" accel="3.0" decel="5.0" minGap="2.0" tau="1.0"',
+    # Models with visible blinkers; length and width are the CARLA bounding boxes (measured in CARLA 0.9.15).
+    "vehicle.ford.crown": 'vClass="passenger" length="5.4" width="1.8" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.nissan.patrol_2021": 'vClass="passenger" length="5.6" width="2.2" maxSpeed="13.9" accel="2.0" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.lincoln.mkz_2020": 'vClass="passenger" length="4.9" width="1.8" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.chevrolet.impala": 'vClass="passenger" length="5.4" width="2.0" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.mercedes.coupe_2020": 'vClass="passenger" length="4.7" width="1.8" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.audi.etron": 'vClass="passenger" length="4.9" width="2.0" maxSpeed="13.9" accel="2.2" decel="4.0" minGap="2.5" tau="1.2"',
+    "vehicle.mercedes.sprinter": 'vClass="delivery" length="5.9" width="2.0" maxSpeed="13.9" accel="1.6" decel="3.5" minGap="2.5" tau="1.3"',
 }
 _BEHAVIOUR_PARAMS = {
     # Stays in the lane it entered on and changes only when the route requires it.
@@ -199,10 +208,15 @@ def compile_scenario(scenario: Scenario, adapter: MapAdapter, out_dir: Path | No
         leg = adapter.legs[entry]
         sid = sumo_vehicle_id(v, leg)
         lane = adapter.outer_lane if v.lane == "outer" else adapter.inner_lane
-        vehicle_lines.append(
-            f'    <vehicle id="{sid}" type="{vtype_id(v.model, v.behaviour)}" route="{routes[key]}" '
-            f'depart="{v.depart:.2f}" departLane="{lane}" departSpeed="max" arrivalLane="current"/>'
-        )
+        vehicle_attributes = (f'id="{sid}" type="{vtype_id(v.model, v.behaviour)}" route="{routes[key]}" '
+                              f'depart="{v.depart:.2f}" departLane="{lane}" departSpeed="max" arrivalLane="current"')
+        if v.uses_blinker:
+            vehicle_lines.append(f'    <vehicle {vehicle_attributes}/>')
+        else:
+            # Only cars without blinkers get the parameter, so older scenarios compile unchanged.
+            vehicle_lines.append(f'    <vehicle {vehicle_attributes}>\n'
+                                 f'        <param key="{USES_BLINKER_PARAM}" value="no"/>\n'
+                                 f'    </vehicle>')
         vehicles_meta.append({"vid": v.vid, "sumo_id": sid, "entry_leg": leg.name,
                               "exit_leg": adapter.legs[(entry + v.exit_number) % adapter.n_legs].name,
                               "exit_number": v.exit_number, "intended_label": v.label})
