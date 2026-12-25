@@ -9,7 +9,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.RoundWatch">
-        <activity android:name=".MainActivity" android:exported="true">
+        <!-- Handles its own rotation: turning the phone sideways while live opens the full-screen video -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -17,5 +21,10 @@
         </activity>
         <activity android:name=".DetailActivity" android:exported="false" />
         <activity android:name=".StatsActivity" android:exported="false" />
+        <activity
+            android:name=".FullscreenVideoActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.RoundWatch.Fullscreen" />
     </application>
 </manifest>

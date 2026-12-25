@@ -130,6 +130,17 @@
                             app:layout_constraintStart_toStartOf="parent"
                             app:layout_constraintTop_toTopOf="parent" />
 
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/fullscreen"
+                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:contentDescription="@string/open_fullscreen"
+                            app:icon="@drawable/ic_fullscreen"
+                            app:layout_constraintBottom_toBottomOf="@id/live_video"
+                            app:layout_constraintEnd_toEndOf="@id/live_video" />
+
                         <TextView
                             android:id="@+id/live_video_waiting"
                             android:layout_width="wrap_content"
@@ -295,6 +306,11 @@
                     <com.google.android.material.chip.Chip
                         android:id="@+id/filter_not_judged"
                         style="@style/Filter" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/filter_no_blinker"
+                        style="@style/Filter"
+                        android:visibility="gone" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
         </com.google.android.material.appbar.AppBarLayout>

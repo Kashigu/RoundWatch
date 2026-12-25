@@ -48,7 +48,7 @@ MAP_HALF_SIZE = 90.0       # m of road kept around the centre for the app's top-
 PATH_STEP = 5              # trajectory points kept: one in PATH_STEP
 STREAM_SIZE = (640, 360)   # live video sent to the app, per camera
 STREAM_EVERY = 2           # frames between video frames (10 per second at 20 FPS)
-VERDICT_KEYS = ("is_compliant", "label", "citation", "confidence", "reason", "features")
+VERDICT_KEYS = ("is_compliant", "label", "citation", "confidence", "reason", "features", "blinker")
 SAMPLE_EVERY = 4           # frames between buffered camera frames
 BUFFER_SECONDS = 30.0      # how far back the infraction image can be taken from
 

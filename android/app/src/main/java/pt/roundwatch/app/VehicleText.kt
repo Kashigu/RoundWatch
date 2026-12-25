@@ -65,8 +65,20 @@ fun Context.legShort(leg: String): String = if (leg.length == 1) legName(leg).ta
 /** "1:07" for 67 seconds into the recording. */
 fun clock(seconds: Float): String = "${seconds.toInt() / 60}:${"${seconds.toInt() % 60}".padStart(2, '0')}"
 
-/** "Entrou por Este · 0:07", with the parts that are known. */
+/** "Entrou por Este · 0:07 · Sem pisca", with the parts that are known. */
 fun Context.entryText(vehicle: VehicleResult): String = listOfNotNull(
     vehicle.entryLeg?.let { getString(R.string.entered_by, legName(it)) },
     vehicle.path.firstOrNull()?.let { clock(it.time) },
+    if (vehicle.blinker == Blinker.NOT_SIGNALLED) getString(R.string.no_blinker_short) else null,
 ).joinToString(" · ")
+
+/** "Não sinalizou (2 mudanças de via)" for the detail screen. */
+fun Context.blinkerText(vehicle: VehicleResult): String? {
+    val answer = when (vehicle.blinker ?: return null) {
+        Blinker.SIGNALLED -> R.string.blinker_signalled
+        Blinker.NOT_SIGNALLED -> R.string.blinker_not_signalled
+        Blinker.CANT_TELL -> R.string.blinker_cant_tell
+    }
+    val changes = resources.getQuantityString(R.plurals.lane_changes, vehicle.laneChanges, vehicle.laneChanges)
+    return getString(R.string.blinker_value, getString(answer), changes)
+}

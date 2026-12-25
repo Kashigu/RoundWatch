@@ -20,6 +20,8 @@
     <string name="live_video_hint">Toca num carro para ver o caminho dele.</string>
     <string name="live_video_selected">Veículo #%1$d: a azul o caminho feito (vermelho se infringiu), a verde o correto depois de sair. Toca outra vez para limpar.</string>
     <string name="live_video_waiting">À espera do vídeo do PC…</string>
+    <string name="open_fullscreen">Ver em ecrã inteiro</string>
+    <string name="close_fullscreen">Sair do ecrã inteiro</string>
     <string name="new_infraction">Nova infração: %1$s</string>
     <string name="open">Ver</string>
 
@@ -42,6 +44,7 @@
     <string name="filter_rejected">Rejeitadas %1$d</string>
     <string name="filter_compliant">Cumprem %1$d</string>
     <string name="filter_not_judged">Sem veredicto %1$d</string>
+    <string name="filter_no_blinker">Sem pisca (experimental) %1$d</string>
     <string name="empty_list">Nenhum veículo com este filtro.</string>
 
     <string name="vehicle_title">%1$s #%2$d</string>
@@ -100,6 +103,16 @@
     <string name="exit_value">%1$s (%2$d.ª saída)</string>
     <string name="seen_at">Hora na gravação</string>
     <string name="not_seen">Não vista</string>
+    <string name="blinker">Pisca (experimental)</string>
+    <string name="blinker_value">%1$s (%2$s)</string>
+    <string name="blinker_signalled">Sinalizou</string>
+    <string name="blinker_not_signalled">Não sinalizou</string>
+    <string name="blinker_cant_tell">Não deu para ver</string>
+    <string name="no_blinker_short">Sem pisca (experimental)</string>
+    <plurals name="lane_changes">
+        <item quantity="one">%d mudança de via</item>
+        <item quantity="other">%d mudanças de via</item>
+    </plurals>
     <string name="law">Regra aplicada</string>
     <string name="snapshot_description">Imagem da câmara no momento da infração, com o caminho feito a vermelho e o correto a verde</string>
     <string name="snapshot_error">Não foi possível carregar a imagem.</string>

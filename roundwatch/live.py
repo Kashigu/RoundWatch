@@ -26,12 +26,15 @@ for module_dir in (sumo_bridge_dir, str(SUMO_HOME / "tools")):
         sys.path.insert(0, module_dir)
 
 import carla
+import traci
 from sumo_integration.bridge_helper import BridgeHelper
 from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.constants import INVALID_ACTOR_ID
 from sumo_integration.sumo_simulation import SumoSimulation
 
 from roundwatch.app_feed import DEFAULT_PORT, LiveAppFeed
+from roundwatch.blinkers.live import BlinkerWatcher
+from roundwatch.simulation.vehicle_lights import USES_BLINKER_PARAM, carla_light_state, uses_blinker_from_param
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.perception.detector import VehicleDetector
@@ -86,6 +89,7 @@ def run_live_watch(
     fps: int = 20,
     app_port: int = DEFAULT_PORT,
     app_host: str = "127.0.0.1",
+    blinkers: bool = True,
 ) -> None:
     dt = 1.0 / fps
     spec = get_map(map_name)
@@ -170,6 +174,14 @@ def run_live_watch(
     # Final verdicts (and an image of each infraction) for the Android app, over HTTP
     app_feed = LiveAppFeed(rules, spec.name, {1: lens_south, 2: lens_north},
                            (spec.cam_south.position, spec.cam_north.position), fps, port=app_port, host=app_host)
+    # Did each car signal before changing lanes on the ring? (blinker CNN, roundwatch/blinkers/live.py)
+    blinker_watcher = None
+    if blinkers:
+        try:
+            blinker_watcher = BlinkerWatcher(rules.lane_map)
+            print("[blinkers] CNN loaded: lane changes on the ring are checked for a blinker")
+        except Exception as error:  # noqa: BLE001 - no torch or no weights: run without it
+            print(f"[blinkers] off ({error})")
     if app_port:
         print(f"[app feed] serving on port {app_port}; phone on USB: adb reverse tcp:{app_port} tcp:{app_port}")
 
@@ -214,6 +226,8 @@ def run_live_watch(
 
     print("\n[Live Monitor] UNIFIED DUAL-CAMERA LIVE STREAM ACTIVE! Press 'q' or 'ESC' in window to stop, 'L' to show the lane map.")
 
+    uses_blinker: dict = {}  # sumo id -> whether the car shows its blinkers
+    lights_sent: dict = {}   # carla id -> light bits last sent
     try:
         while True:
             t_start = time.time()
@@ -246,7 +260,20 @@ def run_live_watch(
                 c_id = sumo2carla_ids[s_id]
                 s_actor = sumo_sim.get_actor(s_id)
                 c_trans = BridgeHelper.get_carla_transform(s_actor.transform, s_actor.extent)
-                carla_sim.synchronize_vehicle(c_id, c_trans, None)
+                # SUMO's blinkers and brake lights on the CARLA car, so the blinker CNN has lamps to see
+                # (a car marked uses_blinker=no in its scenario drives the same but never signals)
+                if s_id not in uses_blinker:
+                    try:
+                        uses_blinker[s_id] = uses_blinker_from_param(
+                            traci.vehicle.getParameter(s_id, USES_BLINKER_PARAM))
+                    except traci.exceptions.TraCIException:
+                        uses_blinker[s_id] = True
+                lights = carla_light_state(0, s_actor.signals, blinkers=uses_blinker[s_id])
+                if lights_sent.get(c_id) == lights:
+                    lights = None
+                else:
+                    lights_sent[c_id] = lights
+                carla_sim.synchronize_vehicle(c_id, c_trans, lights)
 
             # Retrieve frames from both cameras
             frame_s = camera_rig_south.latest_frame
@@ -291,6 +318,12 @@ def run_live_watch(
                     res["raw_trajectory"] = accumulated_tracks[tid]
                     compliance_results[tid] = res
 
+            if blinker_watcher is not None:
+                blinker_watcher.update(step, {1: frame_s, 2: frame_n}, active_tracks)
+                for tid, res in compliance_results.items():
+                    blinker = blinker_watcher.result(tid)
+                    if blinker is not None:
+                        res["blinker"] = blinker
             app_feed.update(step, {1: frame_s, 2: frame_n}, active_tracks, compliance_results, accumulated_tracks)
 
             selected_traj = accumulated_tracks.get(selected_id) if selected_id is not None else None
@@ -412,5 +445,7 @@ if __name__ == "__main__":
     parser.add_argument("--app-host", default="127.0.0.1",
                         help="127.0.0.1: only this PC (phone on USB with adb reverse); 0.0.0.0: the whole network "
                              "(Wi-Fi), readable by anyone on it")
+    parser.add_argument("--no-blinkers", action="store_true", help="don't run the blinker CNN")
     args = parser.parse_args()
-    run_live_watch(map_name=args.map, fps=args.fps, app_port=args.app_port, app_host=args.app_host)
+    run_live_watch(map_name=args.map, fps=args.fps, app_port=args.app_port, app_host=args.app_host,
+                   blinkers=not args.no_blinkers)

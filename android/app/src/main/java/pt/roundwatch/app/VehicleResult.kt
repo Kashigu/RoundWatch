@@ -5,6 +5,15 @@ import org.json.JSONObject
 
 enum class Verdict { COMPLIANT, INFRACTION, NOT_JUDGED }
 
+/** What the blinker CNN (roundwatch/blinkers/live.py) saw before the car's lane changes on the ring. */
+enum class Blinker(val key: String) {
+    SIGNALLED("signalled"), NOT_SIGNALLED("not signalled"), CANT_TELL("can't tell");
+
+    companion object {
+        fun from(key: String?) = entries.firstOrNull { it.key == key }
+    }
+}
+
 /** Position on the road in metres (CARLA frame: x to the right, y down on the map). */
 data class Point(val x: Float, val y: Float)
 
@@ -23,6 +32,9 @@ data class VehicleResult(
     val exitNumber: Int?,
     val path: List<TrackPoint>,
     val review: Review? = null,
+    /** Null when the car did not change lanes on the ring, or nobody ran the blinker CNN. */
+    val blinker: Blinker? = null,
+    val laneChanges: Int = 0,
 ) {
     /** The pipeline also sets is_compliant on cars it could not judge, so the label decides. */
     val verdict: Verdict
@@ -49,6 +61,7 @@ object ResultsParser {
             val result = compliance.getJSONObject(id)
             val features = result.optJSONObject("features") ?: JSONObject()
             val track = tracks.optJSONObject(id) ?: JSONObject()
+            val blinker = result.optJSONObject("blinker")
             VehicleResult(
                 id = id.toInt(),
                 className = track.optString("class_name"),
@@ -61,6 +74,8 @@ object ResultsParser {
                 path = track.optJSONArray("trajectory_road").items().map {
                     TrackPoint(it.point(), it.getDouble(2).toFloat())
                 },
+                blinker = Blinker.from(blinker?.optString("result")),
+                laneChanges = blinker?.optInt("lane_changes") ?: 0,
             )
         }.sortedBy { it.id }.toList()
     }

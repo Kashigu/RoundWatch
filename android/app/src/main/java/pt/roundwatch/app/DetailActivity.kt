@@ -54,6 +54,9 @@ class DetailActivity : AppCompatActivity() {
             vehicle.exitNumber?.let { getString(R.string.exit_value, legName(leg), it) } ?: legName(leg)
         } ?: unknown
         timeValue.text = vehicle.path.firstOrNull()?.let { clock(it.time) } ?: unknown
+        val blinker = blinkerText(vehicle)
+        blinkerRow.isVisible = blinker != null
+        blinkerValue.text = blinker
         citationGroup.isVisible = judged
         citation.text = vehicle.citation
     }

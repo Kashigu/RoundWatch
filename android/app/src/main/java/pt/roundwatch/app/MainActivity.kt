@@ -1,9 +1,8 @@
 package pt.roundwatch.app
 
 import android.content.Context
-import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.os.Bundle
-import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -14,7 +13,6 @@ import androidx.core.content.edit
 import androidx.core.view.isVisible
 import com.google.android.material.chip.Chip
 import com.google.android.material.snackbar.Snackbar
-import java.util.concurrent.Executors
 import pt.roundwatch.app.databinding.ActivityMainBinding
 import pt.roundwatch.app.databinding.ItemRoundaboutBinding
 
@@ -36,9 +34,10 @@ class MainActivity : AppCompatActivity() {
     private var sampleChoice: Roundabout? = null
     private var vehicles: List<VehicleResult> = emptyList()
 
-    private var video: Thread? = null
     private var camera = 1
     private var lastFrame: LiveFrame? = null
+    private val video = LiveVideo(this, { listOf(camera) }) { _, frame -> showFrame(frame) }
+    private var resumed = false
 
     /** Live infractions already shown, so only new ones are announced. Null until the first answer. */
     private var knownInfractions: Set<Int>? = null
@@ -68,7 +67,8 @@ class MainActivity : AppCompatActivity() {
         binding.camera.addOnButtonCheckedListener { _, id, checked ->
             if (checked) camera = if (id == R.id.camera_2) 2 else 1
         }
-        listenForTaps()
+        LiveVideo.selectOnTap(binding.liveVideo) { lastFrame }
+        binding.fullscreen.setOnClickListener { startActivity(FullscreenVideoActivity.intent(this)) }
         showMode()
     }
 
@@ -76,35 +76,14 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         if (live) {
             LiveFeed.listen(onLiveChange)
-            startVideo()
+            video.start()
         }
     }
 
     override fun onStop() {
         LiveFeed.stopListening(onLiveChange)
-        stopVideo()
+        video.stop()
         super.onStop()
-    }
-
-    /** Fetches the chosen camera's latest picture about 10 times a second while live and on screen. */
-    private fun startVideo() {
-        if (video != null) return
-        video = Thread {
-            while (!Thread.currentThread().isInterrupted) {
-                val frame = LiveFeed.frame(camera)
-                runOnUiThread { showFrame(frame) }
-                try {
-                    Thread.sleep(if (frame == null) 1000 else 100)
-                } catch (_: InterruptedException) {
-                    break
-                }
-            }
-        }.apply { start() }
-    }
-
-    private fun stopVideo() {
-        video?.interrupt()
-        video = null
     }
 
     private fun showFrame(frame: LiveFrame?) = with(binding) {
@@ -117,25 +96,23 @@ class MainActivity : AppCompatActivity() {
             ?: getString(R.string.live_video_hint)
     }
 
-    /** A tap on a car asks the PC to draw its paths; a tap on the same car, or on no car, clears them. */
-    @SuppressLint("ClickableViewAccessibility") // the picture is also described; the list gives the same cars
-    private fun listenForTaps() = binding.liveVideo.setOnTouchListener { view, event ->
-        if (event.action == MotionEvent.ACTION_UP) {
-            val frame = lastFrame
-            if (frame != null && view.width > 0) {
-                val scale = frame.image.width.toFloat() / view.width // the picture fills the view (both 16:9)
-                val x = event.x * scale
-                val y = event.y * scale
-                val tapped = frame.boxes.filter { it.contains(x, y, margin = 10) }.minByOrNull { it.area }?.id
-                val choice = if (tapped == frame.selected) null else tapped
-                sender.execute { LiveFeed.select(choice) }
-            }
+    /** Turning the phone sideways while live, with this screen in front, opens the full-screen video. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Changes that happened behind another screen arrive before onResume: those don't count
+        if (live && resumed && newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            startActivity(FullscreenVideoActivity.intent(this))
         }
-        true
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         refresh() // a decision may have changed, and the chosen filter is restored by now
     }
 
@@ -150,10 +127,10 @@ class MainActivity : AppCompatActivity() {
         settings.edit { putBoolean(KEY_LIVE, on) }
         if (on) {
             LiveFeed.listen(onLiveChange)
-            startVideo()
+            video.start()
         } else {
             LiveFeed.stopListening(onLiveChange)
-            stopVideo()
+            video.stop()
         }
         showMode()
     }
@@ -257,6 +234,7 @@ class MainActivity : AppCompatActivity() {
         val rejected = vehicles.count { it.review == Review.REJECTED }
         val compliant = vehicles.count { it.verdict == Verdict.COMPLIANT }
         val notJudged = vehicles.count { it.verdict == Verdict.NOT_JUDGED }
+        val noBlinker = vehicles.count { it.blinker == Blinker.NOT_SIGNALLED }
         summary.text = resources.getQuantityString(R.plurals.infractions_count, infractions, infractions)
         summaryTotal.text = resources.getQuantityString(R.plurals.vehicles_count, vehicles.size, vehicles.size)
         setShare(barInfraction, infractions)
@@ -268,6 +246,8 @@ class MainActivity : AppCompatActivity() {
         setCount(filterRejected, R.string.filter_rejected, rejected)
         setCount(filterCompliant, R.string.filter_compliant, compliant)
         setCount(filterNotJudged, R.string.filter_not_judged, notJudged)
+        setCount(filterNoBlinker, R.string.filter_no_blinker, noBlinker)
+        filterNoBlinker.isVisible = noBlinker > 0 || filterNoBlinker.isChecked
         stats.isEnabled = selected != null
         showList()
     }
@@ -290,6 +270,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.filter_rejected -> it.review == Review.REJECTED
                 R.id.filter_compliant -> it.verdict == Verdict.COMPLIANT
                 R.id.filter_not_judged -> it.verdict == Verdict.NOT_JUDGED
+                R.id.filter_no_blinker -> it.blinker == Blinker.NOT_SIGNALLED
                 else -> true
             }
         }
@@ -306,6 +287,5 @@ class MainActivity : AppCompatActivity() {
         const val KEY_ROUNDABOUT = "roundabout"
         const val KEY_LIVE = "live"
         const val KEY_ADDRESS = "address"
-        val sender = Executors.newSingleThreadExecutor()
     }
 }

@@ -203,6 +203,22 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/blinker_row"
+                style="@style/FactRow"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    style="@style/FactName"
+                    android:text="@string/blinker" />
+
+                <TextView
+                    android:id="@+id/blinker_value"
+                    style="@style/FactValue"
+                    tools:text="Não sinalizou (1 mudança de via)" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/citation_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
