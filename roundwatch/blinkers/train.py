@@ -3,7 +3,8 @@
 Trains on the recordings of the "train" split and keeps the epoch that does best on the "val" split. Until there
 are val recordings, --val-recordings takes some out of the training set for this run.
 
-Writes the weights (models/blinker_cnn.pt) and, next to them, a .json with the settings and the history.
+Writes the weights (models/blinker_cnn.pt) and a .json with the settings and the history in the
+training_reports folder next to them (models/training_reports/blinker_cnn.json).
 
 Usage:
     python -m roundwatch.blinkers.train
@@ -37,6 +38,7 @@ BRIGHTNESS_RANGE = (0.6, 1.3)
 CONTRAST_RANGE = (0.8, 1.2)
 MAX_NOISE = 6.0  # standard deviation, in grey levels
 MAX_FALSE_ALARM_SHARE = 0.005  # unlit crops allowed above the threshold: one false "lit" in 20 frames hides an infraction
+REPORTS_FOLDER = "training_reports"  # next to the weights
 
 
 class TrainingCrops(Dataset):
@@ -159,6 +161,11 @@ def train(train_samples: list[dict], val_samples: list[dict], args: argparse.Nam
             "history": history}
 
 
+def report_path(weights: Path) -> Path:
+    """Where the .json of these weights goes."""
+    return weights.parent / REPORTS_FOLDER / f"{weights.stem}.json"
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", type=Path, default=BLINKER_DATASET_DIR)
@@ -176,7 +183,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"[train] {len(train_samples)} training crops, {len(val_samples)} validation crops, "
           f"device {pick_device(args.device)}", flush=True)
     report = train(train_samples, val_samples, args)
-    args.out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report_file = report_path(args.out)
+    report_file.parent.mkdir(parents=True, exist_ok=True)
+    report_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"[train] best epoch {report['best']['epoch']} -> {args.out}")
 
 
