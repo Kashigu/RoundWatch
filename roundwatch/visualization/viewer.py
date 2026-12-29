@@ -18,7 +18,8 @@ Playback Controls:
   Q / ESC        : Exit viewer
 
 Corridors come from the lane map of ``--map`` (the map the video was recorded on) and the
-verdicts in ``compliance_results.json``; they are projected with the map's camera poses.
+verdicts in ``compliance_results.json``; they are projected with the map's camera poses. The clicked car's
+card also says whether it signalled its lane changes (``blinker_results.json``, when the run has it).
 
 Usage:
     python -m roundwatch.visualization.viewer
@@ -43,6 +44,7 @@ from roundwatch.perception.camera import PinholeCamera
 from roundwatch.simulation.maps import MAPS, get_map
 from roundwatch.visualization.ar_overlay import AROverlayEngine
 from roundwatch.visualization.lane_map_view import draw_lane_map
+from roundwatch.visualization.vehicle_card import blinker_line, draw_vehicle_card
 
 
 def vehicle_at(tracks: Dict[int, Dict[str, Any]], frame_idx: int, x: float, y: float,
@@ -65,11 +67,22 @@ def vehicle_at(tracks: Dict[int, Dict[str, Any]], frame_idx: int, x: float, y: f
     return best
 
 
+def load_lane_changes(path: str | Path) -> Optional[Dict[int, List[Dict[str, Any]]]]:
+    """Track id -> its lane changes in ``blinker_results.json``; None if the run did not check blinkers."""
+    if not Path(path).is_file():
+        return None
+    by_vehicle: Dict[int, List[Dict[str, Any]]] = {}
+    for change in json.loads(Path(path).read_text(encoding="utf-8")):
+        by_vehicle.setdefault(int(change["vehicle_id"]), []).append(change)
+    return by_vehicle
+
+
 def launch_viewer(
     raw_video_path: str = str(OUTPUT_DIR / "roundwatch_ar_annotated.mp4"),
     compliance_path: str = str(OUTPUT_DIR / "compliance_results.json"),
     tracks_path: str = str(OUTPUT_DIR / "tracks.json"),
     map_name: str = "town03",
+    blinker_path: str = str(OUTPUT_DIR / "blinker_results.json"),
 ) -> None:
     v_path = Path(raw_video_path)
     if not v_path.exists():
@@ -119,6 +132,11 @@ def launch_viewer(
                     tracks_data[int(k)] = v
                 except ValueError:
                     pass
+
+    blinker_data = load_lane_changes(blinker_path)
+
+    def lane_changes_of(vehicle_id: int) -> Optional[List[Dict[str, Any]]]:
+        return None if blinker_data is None else blinker_data.get(vehicle_id, [])
 
     window_name = "RoundWatch AR: Real-Time Roundabout Supervision"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
@@ -172,7 +190,8 @@ def launch_viewer(
                 else:
                     selected_veh_id = clicked_id
                     verdict = compliance_data.get(clicked_id, {})
-                    print(f"[Viewer] Selected vehicle #{clicked_id}: {verdict.get('label', 'not judged')}")
+                    print(f"[Viewer] Selected vehicle #{clicked_id}: {verdict.get('label', 'not judged')} | "
+                          f"{blinker_line(lane_changes_of(clicked_id))[0]}")
                     traj = tracks_data.get(clicked_id, {}).get("trajectory_road", [])
                     if len(traj) < 2 and not verdict.get("features", {}).get("exit_number"):
                         print("         (no path recorded yet)")
@@ -241,41 +260,8 @@ def launch_viewer(
 
         # Selected Vehicle Telemetry HUD Card
         if selected_veh_id is not None:
-            trk_info = tracks_data.get(selected_veh_id, {})
-            cls_name = trk_info.get("class_name", "car")
-            panel_color = (0, 220, 255)  # Cyan
-            cv2.rectangle(annotated, (width - 660, 20), (width - 20, 130), (15, 15, 15), -1)
-            cv2.rectangle(annotated, (width - 660, 20), (width - 20, 130), panel_color, 2)
-
-            cv2.putText(
-                annotated,
-                f"TRACKED VEHICLE #{selected_veh_id} ({cls_name.upper()})",
-                (width - 640, 55),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.75,
-                panel_color,
-                2,
-            )
-            cv2.putText(
-                annotated,
-                f"Identity: Persistent Across South & North Cameras",
-                (width - 640, 85),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.52,
-                (230, 230, 230),
-                1,
-            )
-            verdict = compliance_data.get(selected_veh_id, {})
-            exit_n = verdict.get("features", {}).get("exit_number")
-            cv2.putText(
-                annotated,
-                f"{verdict.get('label', 'not judged')}" + (f" | exit {exit_n}" if exit_n else ""),
-                (width - 640, 112),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.50,
-                (180, 180, 180),
-                1,
-            )
+            draw_vehicle_card(annotated, selected_veh_id, tracks_data.get(selected_veh_id, {}).get("class_name", "car"),
+                              compliance_data.get(selected_veh_id, {}), lane_changes_of(selected_veh_id))
 
         # Bottom HUD Controls Status Bar
         status_text = (
@@ -344,7 +330,7 @@ def main() -> None:
     out = Path(args.output_dir)
     launch_viewer(raw_video_path=args.video or str(out / "roundwatch_ar_annotated.mp4"),
                   compliance_path=str(out / "compliance_results.json"), tracks_path=str(out / "tracks.json"),
-                  map_name=args.map)
+                  map_name=args.map, blinker_path=str(out / "blinker_results.json"))
 
 
 if __name__ == "__main__":

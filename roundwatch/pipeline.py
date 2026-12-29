@@ -4,7 +4,8 @@ Reads a recording with the south and north panes side by side, runs YOLO + BoT-S
 and the cross-camera fusion, draws the vehicle IDs, and writes to the output folder:
 ``roundwatch_ar_annotated.mp4``, ``tracks.json`` (with each vehicle's road-plane trajectory),
 ``compliance_results.json`` (lane-rule verdict per vehicle: roundwatch/compliance/lane_rules.py,
-3 classes, direct cutoffs out of scope) and ``benchmark_report.json`` (verdict counts, and tracking
+3 classes, direct cutoffs out of scope), ``blinker_results.json`` (every lane change, and whether the car
+signalled: roundwatch/blinkers/checker.py) and ``benchmark_report.json`` (verdict counts, and tracking
 scored in road coordinates when the video has ground truth: roundwatch/bench/pipeline_report.py).
 
 Usage:
@@ -27,11 +28,13 @@ import numpy as np
 
 
 from roundwatch.paths import OUTPUT_DIR, PROJECT_ROOT, RECORDINGS_DIR, project_file
+from roundwatch.blinkers.checker import load_checker
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.bench.pipeline_report import run_benchmark_report
 from roundwatch.perception.detector import VehicleDetector
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
 from roundwatch.simulation.maps import MAPS, get_map
+from roundwatch.visualization.blinker_overlay import BlinkerOverlay
 
 DEFAULT_VIDEO = RECORDINGS_DIR / "carla_sumo_roundabout.mp4"
 DEFAULT_GT = RECORDINGS_DIR / "carla_sumo_gt.json"  # ground truth recorded with DEFAULT_VIDEO
@@ -48,6 +51,7 @@ def run_full_pipeline(
     imgsz: Optional[int] = None,
     max_frames: Optional[int] = None,
     gt_path: Optional[str | Path] = None,
+    blinker_weights: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
     """Run detection, tracking and fusion on a dual video and write the outputs to ``output_dir``.
 
@@ -55,6 +59,7 @@ def run_full_pipeline(
     (``roundwatch/simulation/maps.py``); it must match the map the video was recorded on.
     ``gt_path``: ground truth recorded with the video, to score tracking in the run report;
     by default the default video's own ground truth, and none for any other video.
+    ``blinker_weights``: the blinker CNN (default models/blinker_cnn.pt; without it blinkers are not checked).
     """
     video_file = project_file(video_path)
     if not video_file.is_file():
@@ -108,6 +113,10 @@ def run_full_pipeline(
     detector_s = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
     detector_n = VehicleDetector(model_name=yolo_model, confidence_thresh=confidence, device=device, imgsz=imgsz)
 
+    blinker_checker = load_checker(spec.name, project_file(blinker_weights) if blinker_weights else None)
+    blinker_overlay = BlinkerOverlay()
+    blinker_verdicts = []
+
     output_video_path = out_path / "roundwatch_ar_annotated.mp4"
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(str(output_video_path), fourcc, fps, (width, height))
@@ -139,6 +148,12 @@ def run_full_pipeline(
             height=height,
         )
 
+        # Blinkers: before anything is drawn on the frames, the CNN needs them clean
+        if blinker_checker is not None:
+            new_verdicts = blinker_checker.update(frame_idx, {"south": frame_s, "north": frame_n}, active_tracks)
+            blinker_verdicts += new_verdicts
+            blinker_overlay.add(new_verdicts)
+
         # Render persistent dynamic vehicle IDs on South Pane
         for trk in active_tracks:
             if trk["active_s"] is not None:
@@ -163,6 +178,8 @@ def run_full_pipeline(
                 cv2.rectangle(frame_n, (bx[0], max(0, bx[1] - th - 8)), (bx[0] + tw + 8, max(th + 8, bx[1])), (0, 230, 70), -1)
                 cv2.putText(frame_n, tag, (bx[0] + 4, max(th + 3, bx[1] - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (10, 10, 10), 1, cv2.LINE_AA)
 
+        blinker_overlay.draw(frame_s, frame_idx, active_tracks, "active_s")
+        blinker_overlay.draw(frame_n, frame_idx, active_tracks, "active_n")
         ar_frame = np.hstack([frame_s, frame_n])
 
         # Header Status Banner
@@ -235,6 +252,15 @@ def run_full_pipeline(
     print(f"  Tracks Exported:     {tracks_json_path} (Total Vehicles: {len(clean_tracks)})")
     print(f"  Compliance Exported: {compliance_json_path} ({', '.join(f'{k} {n}' for k, n in sorted(verdicts.items()))})")
 
+    blinker_json_path = None
+    if blinker_checker is not None:
+        blinker_json_path = out_path / "blinker_results.json"
+        blinker_json_path.write_text(json.dumps([verdict.as_dict(fps) for verdict in blinker_verdicts], indent=2) + "\n",
+                                     encoding="utf-8")
+        answers = Counter(verdict.answer for verdict in blinker_verdicts)
+        print(f"  Blinkers Exported:   {blinker_json_path} ({len(blinker_verdicts)} lane changes: "
+              f"{', '.join(f'{answer} {count}' for answer, count in sorted(answers.items())) or 'none'})")
+
     # Run report: verdict counts, and tracking scored against ground truth when the video has it
     if gt_path is None and video_file == DEFAULT_VIDEO.resolve():
         gt_path = DEFAULT_GT
@@ -257,6 +283,7 @@ def run_full_pipeline(
         "video_path": str(output_video_path),
         "tracks_path": str(tracks_json_path),
         "compliance_path": str(compliance_json_path),
+        "blinker_path": str(blinker_json_path) if blinker_json_path else None,
         "benchmark": benchmark_report,
     }
 
@@ -284,6 +311,8 @@ def main() -> None:
     parser.add_argument("--gt", default=None,
                         help="ground truth recorded with the video (carla_sumo_gt.json list or gt.jsonl), to score "
                              "tracking in benchmark_report.json (default: the default video's own; none otherwise)")
+    parser.add_argument("--blinker-weights", default=None,
+                        help="blinker CNN (default: models/blinker_cnn.pt; blinkers are not checked if it is missing)")
     args = parser.parse_args()
 
     run_full_pipeline(
@@ -296,6 +325,7 @@ def main() -> None:
         imgsz=args.imgsz,
         max_frames=args.max_frames,
         gt_path=args.gt,
+        blinker_weights=args.blinker_weights,
     )
 
 

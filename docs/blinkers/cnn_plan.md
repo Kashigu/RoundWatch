@@ -59,7 +59,7 @@ runs out, delete train recordings first and keep 203 and 204.
 
 Trains on the train split, keeps the epoch that does best on the val split, and reports on the test split.
 
-- Output: `models/blinker_cnn.pt` and `models/blinker_cnn.json` (settings and history).
+- Output: `models/blinker_cnn.pt` and `models/training_reports/blinker_cnn.json` (settings and history).
 - Done when: the test recording (204) has been judged, both on single crops and with the 20-frame rule.
 
 ## Step 2: test on YOLO crops
