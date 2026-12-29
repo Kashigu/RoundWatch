@@ -18,9 +18,9 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from roundwatch.blinkers.dataset import DEFAULT_MIN_CAR_PX, SPLITS, load_lane_changes, load_samples
+from roundwatch.blinkers.dataset import SPLITS, load_lane_changes, load_samples
 from roundwatch.blinkers.model import DEFAULT_WEIGHTS, lit_probabilities, load_model, pick_device
-from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED, judge_lane_change
+from roundwatch.blinkers.rule import CANNOT_TELL, DEFAULT_MIN_CAR_PX, NOT_SIGNALLED, SIGNALLED, judge_lane_change
 from roundwatch.paths import BLINKER_DATASET_DIR
 
 # Constants

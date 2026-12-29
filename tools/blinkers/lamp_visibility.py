@@ -11,8 +11,9 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from roundwatch.blinkers.rule import WINDOW_FRAMES
+
 # Constants
-WINDOW_FRAMES = 20
 LIT_MIN_PX = 5
 SIZE_LIMITS_PX = (0, 1000, 2000, 3000, 5000, 8000, 12000)  # visible car pixels, lower edge of each group
 
