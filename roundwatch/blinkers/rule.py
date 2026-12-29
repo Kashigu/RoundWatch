@@ -11,6 +11,7 @@ from typing import Iterable
 # Constants
 WINDOW_FRAMES = 20  # frames before a lane change that are judged
 DEFAULT_MIN_CAR_PX = 8000  # smaller cars rarely show their lamp (measured on roundabout_2lane, ClearNoon)
+DEFAULT_MIN_BOX_AREA = 11700  # the same limit as the area of YOLO's box (ClearSunset seed 203, tools/blinkers/yolo_crop_test.py)
 SIGNALLED, NOT_SIGNALLED, CANNOT_TELL = "signalled", "not signalled", "can't tell"
 MIN_VISIBLE_FRAMES = 10  # of the 20: a blinking lamp can be dark for several frames in a row
 
