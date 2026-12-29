@@ -7,6 +7,13 @@ leaving it is not a lane change, and neither is a road that widens or narrows.
 
 Projected positions jitter, worst near a lane line, so a new lane counts only once the car has been seen in it,
 clear of the line, for SETTLE_FRAMES frames; positions near the line neither settle a lane nor cancel a change.
+A change also needs the car to have driven in its old lane for MIN_FRAMES_IN_OLD_LANE: a car entering the ring
+for its inner lane first sweeps across the outer one for half a second or so, which SUMO does not count as a
+lane change either, and until the car has settled its first ring lane, positions on the entry's junction lane
+(which overlaps the ring lanes) do not count, however slowly it enters. Cars already in the ring are not
+affected: entry junction lanes cover a quarter to a half of the ring lanes. Each stretch keeps its own state, so a frame located on another stretch (where a junction lane
+covers a gap between the ring lanes) does not make the detector forget the car's lane.
+
 The change is dated to the first frame in the new lane, as in lane_changes.py, so the two can be compared. It is
 known only SETTLE_FRAMES or more frames later (``confirmed_frame``): whatever keeps frames for the 20-frame
 window has to keep that many more.
@@ -26,6 +33,7 @@ from roundwatch.compliance.lane_map import LaneMap, LanePosition
 # Constants
 SETTLE_FRAMES = 5  # frames in a lane, clear of its line, before it counts (0.25 s at 20 FPS); step 3 measures it
 MIN_LINE_DISTANCE_M = 0.5  # closer to a lane line than this, a position does not say which lane the car is in
+MIN_FRAMES_IN_OLD_LANE = 20  # from settling in a lane to leaving it (1 s); the sweep into the ring is shorter
 MAX_GAP_FRAMES = 10  # a vehicle unseen for longer starts settling its new lane again
 LANE_ZONES = ("entry", "ring", "exit")  # "island" and "outside" have no lanes
 
@@ -54,6 +62,7 @@ class _RoadStretch:
 class _VehicleLanes:
     stretch: _RoadStretch
     settled_lane: Optional[int] = None  # None until the first lane on this stretch has settled
+    settled_lane_first_frame: int = 0
     new_lane: Optional[int] = None  # a lane the car has moved to, not settled yet
     new_lane_first_frame: int = 0
     new_lane_clear_frames: int = 0
@@ -64,12 +73,14 @@ class LaneChangeDetector:
     """Feed it every vehicle's road position every frame; it returns each lane change once."""
 
     def __init__(self, lane_map: LaneMap, settle_frames: int = SETTLE_FRAMES,
-                 min_line_distance_m: float = MIN_LINE_DISTANCE_M, max_gap_frames: int = MAX_GAP_FRAMES) -> None:
+                 min_line_distance_m: float = MIN_LINE_DISTANCE_M, max_gap_frames: int = MAX_GAP_FRAMES,
+                 min_frames_in_old_lane: int = MIN_FRAMES_IN_OLD_LANE) -> None:
         self.lane_map = lane_map
         self.settle_frames = settle_frames
         self.min_line_distance_m = min_line_distance_m
         self.max_gap_frames = max_gap_frames
-        self._vehicles: dict[int, _VehicleLanes] = {}
+        self.min_frames_in_old_lane = min_frames_in_old_lane
+        self._vehicles: dict[int, dict[_RoadStretch, _VehicleLanes]] = {}
 
     def update(self, vehicle_id: int, frame: int, x: float, y: float) -> Optional[DetectedLaneChange]:
         """The lane change confirmed by this position, if any."""
@@ -77,13 +88,15 @@ class LaneChangeDetector:
         if position.zone not in LANE_ZONES or position.lane_from_inside is None:
             return None
         stretch = _RoadStretch(position.zone, position.leg, position.lanes_here)
-        lanes = self._vehicles.get(vehicle_id)
-        if lanes is None or lanes.stretch != stretch:
-            lanes = self._vehicles[vehicle_id] = _VehicleLanes(stretch)
+        stretches = self._vehicles.setdefault(vehicle_id, {})
+        lanes = stretches.get(stretch)
+        if lanes is None:
+            lanes = stretches[stretch] = _VehicleLanes(stretch, last_frame=frame)
         elif frame - lanes.last_frame > self.max_gap_frames:
             lanes.new_lane = None
         lanes.last_frame = frame
-        return self._follow(vehicle_id, lanes, position, frame)
+        clear = self._is_clear_of_line(position) and not (lanes.settled_lane is None and self._is_entering(position, x, y))
+        return self._follow(vehicle_id, lanes, position, clear, frame)
 
     def forget(self, vehicle_id: int) -> None:
         """Drop a vehicle the tracker has finished with."""
@@ -92,9 +105,14 @@ class LaneChangeDetector:
     def _is_clear_of_line(self, position: LanePosition) -> bool:
         return position.dist_to_line_m is None or position.dist_to_line_m >= self.min_line_distance_m
 
-    def _follow(self, vehicle_id: int, lanes: _VehicleLanes, position: LanePosition,
+    def _is_entering(self, position: LanePosition, x: float, y: float) -> bool:
+        """In the ring, but also on an entry's junction lane."""
+        return position.zone == "ring" and any(lane.zone == "entry" and lane.is_connection
+                                               for lane in self.lane_map.lanes_at(x, y))
+
+    def _follow(self, vehicle_id: int, lanes: _VehicleLanes, position: LanePosition, clear: bool,
                 frame: int) -> Optional[DetectedLaneChange]:
-        lane, clear = position.lane_from_inside, self._is_clear_of_line(position)
+        lane = position.lane_from_inside
         if lane == lanes.settled_lane:
             if clear:
                 lanes.new_lane = None  # back in its lane: the move did not happen
@@ -106,9 +124,12 @@ class LaneChangeDetector:
         if lanes.new_lane_clear_frames < self.settle_frames:
             return None
 
-        previous_lane, lanes.settled_lane, lanes.new_lane = lanes.settled_lane, lane, None
+        previous_lane, previous_lane_first_frame = lanes.settled_lane, lanes.settled_lane_first_frame
+        lanes.settled_lane, lanes.settled_lane_first_frame, lanes.new_lane = lane, lanes.new_lane_first_frame, None
         if previous_lane is None:
             return None  # the first lane seen on this stretch, not a change
+        if lanes.new_lane_first_frame - previous_lane_first_frame < self.min_frames_in_old_lane:
+            return None  # only passing through the old lane, as when sweeping into the ring
         return DetectedLaneChange(
             vehicle_id=vehicle_id, frame=lanes.new_lane_first_frame, confirmed_frame=frame,
             direction="right" if lane > previous_lane else "left", from_lane=previous_lane, to_lane=lane,
