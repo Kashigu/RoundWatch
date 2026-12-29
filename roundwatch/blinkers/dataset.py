@@ -41,22 +41,21 @@ import cv2
 import numpy as np
 
 from roundwatch.paths import BLINKER_DATASET_DIR
+from roundwatch.blinkers.crops import CROP_MARGIN, with_margin
 from roundwatch.blinkers.lane_changes import LaneChange, find_lane_changes
+from roundwatch.blinkers.rule import DEFAULT_MIN_CAR_PX, WINDOW_FRAMES
 
 # Constants
 RUNS = ("on", "off")
 CAMERA_NAMES = ("south", "north")
 SPLITS = ("train", "val", "test")
-DEFAULT_MIN_CAR_PX = 8000  # smaller cars rarely show their lamp (measured on roundabout_2lane, ClearNoon)
 MIN_LAMP_PX = 5  # amber pixels for "lit"; 0 is "unlit"; anything between is left out
 AMBER_GAIN = 40  # a pixel may be a lamp when (red - blue) is this much higher with blinkers on
 LAMP_GREEN_GAIN = 20  # and it is one when green is this much higher too (red tail lights gain no green)
 PIXEL_CHANGE = 25  # grey levels between the runs that make a pixel "changed"
 MAX_CHANGED_SHARE = 0.05  # above this share of changed pixels the runs are out of step (normal < 0.015, late > 0.07)
-CROP_MARGIN = 0.10  # added on each side, as a share of the box
 LIT_FRAME_GAP = 3  # frames between two saved lit crops of the same car and camera
 UNLIT_FRAME_GAP = 20  # the same for unlit crops (besides the twins)
-WINDOW_FRAMES = 20  # frames before a lane change
 MAX_FALSE_ALARM_SHARE = 0.01  # warn above this share of lit-looking crops among cars with no blinker on
 MAX_UNMATCHED_SHARE = 0.01  # refuse recordings whose runs differ in more vehicle records than this
 MATCHING_META = ("map", "weather", "width", "height", "fov", "fps", "cameras")
@@ -119,13 +118,6 @@ def _read_images(recording: Path, frame_index: int, cameras: Iterable[str], read
 def _visible_box(vehicle: dict, camera: str):
     """The box around the car's visible pixels; None if the camera does not see it."""
     return (vehicle.get(camera) or {}).get("vis_box")
-
-
-def _crop_box(box: Sequence[int], width: int, height: int) -> tuple[int, int, int, int]:
-    """``box`` with a margin, kept inside the image."""
-    left, top, right, bottom = box
-    margin_x, margin_y = round((right - left) * CROP_MARGIN), round((bottom - top) * CROP_MARGIN)
-    return max(0, left - margin_x), max(0, top - margin_y), min(width, right + margin_x), min(height, bottom + margin_y)
 
 
 def _amber_mask(crop_on: np.ndarray, crop_off: np.ndarray) -> np.ndarray:
@@ -231,7 +223,7 @@ def _extract_crops(recording: Path, frames: dict, folder: Path, min_car_px: int)
             for vehicle, camera, changes in to_check:
                 run_images = {run: images[run, camera] for run in RUNS}
                 height, width = run_images["on"].shape[:2]
-                crop_box = _crop_box(_visible_box(vehicle, camera), width, height)
+                crop_box = with_margin(_visible_box(vehicle, camera), width, height)
                 left, top, right, bottom = crop_box
                 crops = [run_images[run][top:bottom, left:right] for run in RUNS]
                 other_boxes = [_visible_box(other, camera) for other in frame_on["vehicles"]

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from roundwatch.blinkers.dataset import DEFAULT_MIN_CAR_PX
-
 # Constants
+WINDOW_FRAMES = 20  # frames before a lane change that are judged
+DEFAULT_MIN_CAR_PX = 8000  # smaller cars rarely show their lamp (measured on roundabout_2lane, ClearNoon)
 SIGNALLED, NOT_SIGNALLED, CANNOT_TELL = "signalled", "not signalled", "can't tell"
 MIN_VISIBLE_FRAMES = 10  # of the 20: a blinking lamp can be dark for several frames in a row
 

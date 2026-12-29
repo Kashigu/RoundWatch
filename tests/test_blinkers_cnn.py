@@ -13,10 +13,11 @@ torch = pytest.importorskip("torch")
 
 from roundwatch.blinkers import dataset, evaluate, train  # noqa: E402
 from roundwatch.blinkers.model import INPUT_SIZE_PX, BlinkerCNN, load_model, pad_crop  # noqa: E402
-from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED, judge_lane_change  # noqa: E402
+from roundwatch.blinkers.rule import (CANNOT_TELL, DEFAULT_MIN_CAR_PX, NOT_SIGNALLED, SIGNALLED,  # noqa: E402
+                                      judge_lane_change)
 
 # Constants
-BIG, SMALL = dataset.DEFAULT_MIN_CAR_PX, dataset.DEFAULT_MIN_CAR_PX - 1
+BIG, SMALL = DEFAULT_MIN_CAR_PX, DEFAULT_MIN_CAR_PX - 1
 CROPS_PER_LABEL = 4
 
 

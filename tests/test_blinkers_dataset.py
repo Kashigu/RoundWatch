@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from roundwatch.blinkers import dataset
+from roundwatch.blinkers.crops import cut_crop, with_margin
 from roundwatch.blinkers.lane_changes import LaneChange, find_lane_changes
 
 # Constants
@@ -145,6 +146,20 @@ def test_a_red_tail_light_is_not_a_lit_lamp():
     assert dataset._compare_crops(crop_with(AMBER_BGR), crop_off, crop_box, True, []) == ("lit", 16)
     assert dataset._compare_crops(crop_with((40, 40, 255)), crop_off, crop_box, True, []) == ("unclear", 0)
     assert dataset._compare_crops(crop_off, crop_off, crop_box, True, []) == ("unlit", 0)
+
+
+def test_the_margin_is_added_on_each_side_and_kept_inside_the_image():
+    assert with_margin((100, 50, 200, 100), WIDTH, HEIGHT) == (90, 45, 210, 105)
+    assert with_margin((0, 0, 100, 50), WIDTH, HEIGHT) == (0, 0, 110, 55)
+    assert with_margin((250, 150, 320, 200), WIDTH, HEIGHT) == (243, 145, WIDTH, HEIGHT)
+    assert with_margin((100.4, 49.6, 200.2, 100.0), WIDTH, HEIGHT) == (90, 45, 210, 105)  # tracker boxes
+
+
+def test_cut_crop_is_the_crop_the_dataset_saves(recording, tmp_path):
+    dataset.add_recording(recording, "train", dataset_dir=tmp_path / "dataset")
+    sample = dataset.load_samples(tmp_path / "dataset")[0]
+    frame = cv2.imread(str(recording / sample["run"] / sample["camera"] / f"{int(sample['frame']):06d}.jpg"))
+    assert np.array_equal(cut_crop(frame, CAR_BOX), cv2.imread(str(sample["path"])))
 
 
 def test_a_frame_where_the_runs_are_out_of_step_is_left_out(recording, tmp_path):
