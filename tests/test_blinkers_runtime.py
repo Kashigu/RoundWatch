@@ -12,8 +12,9 @@ import math
 
 import pytest
 
-from roundwatch.blinkers.runtime import (MAX_GAP_FRAMES, MIN_FRAMES_IN_OLD_LANE, SETTLE_FRAMES, LaneChangeDetector,
-                                         find_tracked_lane_changes)
+from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED, WINDOW_FRAMES, judge_lane_change
+from roundwatch.blinkers.runtime import (HISTORY_FRAMES, MAX_GAP_FRAMES, MIN_FRAMES_IN_OLD_LANE, SETTLE_FRAMES,
+                                         BlinkerHistory, LaneChangeDetector, find_tracked_lane_changes)
 from roundwatch.compliance.lane_map import load_lane_map
 
 # Constants
@@ -146,3 +147,65 @@ def test_vehicles_are_followed_apart_and_each_change_is_reported_once(lane_map):
     assert [(change.vehicle_id, change.to_lane) for change in reported] == [(1, 1)]
     detector.forget(1)
     assert detector.update(1, 100, *changing[0][1:]) is None  # forgotten: its first lane again
+
+
+def lane_point(lane_map, zone: str, leg: str, share: float) -> tuple[float, float]:
+    lane = next(lane for lane in lane_map.lanes if lane.zone == zone and lane.leg == leg and not lane.is_connection)
+    point = lane.centreline.interpolate(share, normalized=True)
+    return point.x, point.y
+
+
+def handover_frames(lane_map, positions) -> list[int]:
+    detector = LaneChangeDetector(lane_map)
+    frames = []
+    for frame, x, y in positions:
+        detector.update(VEHICLE, frame, x, y)
+        if detector.handed_over(VEHICLE, frame):
+            frames.append(frame)
+    return frames
+
+
+def test_an_id_that_jumps_to_a_car_in_the_other_lane_is_not_a_change(lane_map):
+    first_car = ring_drive(lane_map, [OUTER_M] * LONG_FRAMES)
+    second_car = ring_drive(lane_map, [INNER_M] * LONG_FRAMES, first_frame=LONG_FRAMES, start_deg=START_DEG + 180)
+    assert find_tracked_lane_changes(lane_map, VEHICLE, first_car + second_car) == []
+    assert handover_frames(lane_map, first_car + second_car) == [LONG_FRAMES + 1]  # known at its second position
+
+
+def test_an_id_that_goes_from_an_exit_to_an_entry_follows_another_car(lane_map):
+    exit_x, exit_y = lane_point(lane_map, "exit", "S", 0.0)
+    entry_x, entry_y = lane_point(lane_map, "entry", "S", 1.0)
+    # Long enough apart for the distance alone to be possible
+    positions = [(0, exit_x, exit_y), (1, exit_x, exit_y), (40, entry_x, entry_y), (41, entry_x, entry_y)]
+    assert handover_frames(lane_map, positions) == [41]
+
+
+def test_a_position_jump_between_cameras_is_the_same_car(lane_map):
+    before = ring_drive(lane_map, [INNER_M] * LONG_FRAMES)
+    after = ring_drive(lane_map, [INNER_M] * 10, first_frame=LONG_FRAMES, start_deg=START_DEG - LONG_FRAMES * DEG_PER_FRAME - 14)
+    assert 3.5 < math.dist(before[-1][1:], after[0][1:]) < 4.5
+    assert handover_frames(lane_map, before + after) == []
+
+
+def test_the_history_still_holds_the_window_when_a_change_is_known_late():
+    history = BlinkerHistory()
+    change_frame = 100
+    for frame in range(change_frame + HISTORY_FRAMES - WINDOW_FRAMES):
+        history.add(VEHICLE, frame, "south", 9000, frame == change_frame - WINDOW_FRAMES)
+    (view,) = history.before(VEHICLE, change_frame)
+    assert len(view) == WINDOW_FRAMES
+    assert judge_lane_change([view]) == SIGNALLED
+
+
+def test_a_lamp_lit_only_after_the_change_does_not_count():
+    history = BlinkerHistory()
+    for frame in range(130):
+        history.add(VEHICLE, frame, "south", 9000, frame >= 100)
+    assert judge_lane_change(history.before(VEHICLE, 100)) == NOT_SIGNALLED
+
+
+def test_a_forgotten_vehicle_has_no_lamps_left():
+    history = BlinkerHistory()
+    history.add(VEHICLE, 10, "north", 9000, True)
+    history.forget(VEHICLE)
+    assert judge_lane_change(history.before(VEHICLE, 11)) == CANNOT_TELL
