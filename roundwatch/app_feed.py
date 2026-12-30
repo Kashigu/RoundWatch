@@ -16,6 +16,11 @@ The data have the same shape as the app's bundled sample (tools/make_app_sample.
     GET /api/select?id=<id>        draw that vehicle's paths on the video (no id: none). One selection
                                    for everyone watching
 
+Each vehicle that changed lanes also gets ``"blinker": {"result", "lane_changes", "changes"}`` in its
+compliance result, from the blinker check (roundwatch/blinkers/checker.py, via ``add_blinker``): "not
+signalled" if any lane change was not signalled, else "can't tell" if any could not be told, else
+"signalled". A lane change confirmed after the vehicle was sent updates it.
+
 The phone reaches the PC over USB with ``adb reverse tcp:8765 tcp:8765`` (the app's default address is
 http://127.0.0.1:8765). By default the server only answers this PC (127.0.0.1), which is all USB needs; for
 Wi-Fi it must listen on the network (``host="0.0.0.0"``), and then anyone on that network can read it:
@@ -36,6 +41,7 @@ import cv2
 import numpy as np
 from shapely.geometry import box as rectangle
 
+from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED
 from roundwatch.compliance.lane_map import LaneMap
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
@@ -48,13 +54,24 @@ MAP_HALF_SIZE = 90.0       # m of road kept around the centre for the app's top-
 PATH_STEP = 5              # trajectory points kept: one in PATH_STEP
 STREAM_SIZE = (640, 360)   # live video sent to the app, per camera
 STREAM_EVERY = 2           # frames between video frames (10 per second at 20 FPS)
-VERDICT_KEYS = ("is_compliant", "label", "citation", "confidence", "reason", "features", "blinker")
+VERDICT_KEYS = ("is_compliant", "label", "citation", "confidence", "reason", "features")
 SAMPLE_EVERY = 4           # frames between buffered camera frames
 BUFFER_SECONDS = 30.0      # how far back the infraction image can be taken from
 
 
 def is_final(label: str) -> bool:
     return label.startswith(("COMPLIANT", "INFRACTION"))
+
+
+def blinker_summary(changes: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """One answer per vehicle from its lane changes (BlinkerVerdict.as_dict); None if it changed none."""
+    answers = [change["blinker"] for change in changes]
+    result = next((a for a in (NOT_SIGNALLED, CANNOT_TELL, SIGNALLED) if a in answers), None)
+    if result is None:
+        return None
+    return {"result": result, "lane_changes": len(changes),
+            "changes": [{"time_s": c["time_s"], "direction": c["direction"], "zone": c["zone"],
+                         "blinker": c["blinker"]} for c in changes]}
 
 
 def _polylines(shape) -> List[List[List[float]]]:
@@ -123,6 +140,16 @@ class AppState:
             if snapshot is not None:
                 self.snapshots[key] = snapshot
             self.version += 1
+
+    def set_blinker(self, track_id: int, blinker: Dict[str, Any]) -> bool:
+        """Update a vehicle already sent; False if it has not been."""
+        key = str(track_id)
+        with self._lock:
+            if key not in self.results:
+                return False
+            self.results[key] = {**self.results[key], "blinker": blinker}
+            self.version += 1
+            return True
 
     def to_json(self) -> bytes:
         with self._lock:
@@ -209,6 +236,14 @@ class LiveAppFeed:
         self._published: set = set()
         self._frame_size = (720, 1280)
         self._legal: Dict[int, List[Tuple[float, float]]] = {}
+        self._lane_changes: Dict[int, List[Dict[str, Any]]] = {}
+
+    def add_blinker(self, change: Dict[str, Any]) -> None:
+        """One lane change and its blinker answer (``BlinkerVerdict.as_dict``), whenever it is known."""
+        tid = change["vehicle_id"]
+        self._lane_changes.setdefault(tid, []).append(change)
+        if tid in self._published:
+            self.state.set_blinker(tid, blinker_summary(self._lane_changes[tid]))
 
     def update(self, step: int, frames: Dict[int, np.ndarray], active_tracks: Sequence[Dict[str, Any]],
                compliance_results: Dict[int, Dict[str, Any]], trajectories: Dict[int, Sequence[Sequence[float]]],
@@ -235,6 +270,9 @@ class LiveAppFeed:
 
     def publish(self, tid: int, verdict: Dict[str, Any], trajectory: Sequence[Sequence[float]]) -> None:
         result, track = vehicle_entry(tid, verdict, self._class.get(tid, "car"), trajectory, self.fps)
+        blinker = blinker_summary(self._lane_changes.get(tid, []))
+        if blinker is not None:
+            result["blinker"] = blinker
         if not verdict["label"].startswith("INFRACTION"):
             self.state.add(tid, result, track)
             return

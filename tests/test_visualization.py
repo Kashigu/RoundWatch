@@ -160,3 +160,36 @@ def test_corridor_polygons_handles_jitter_and_full_loop_holes(two_lane_south):
     cu, cv = int(round(centre_uv[0, 0])), int(round(centre_uv[0, 1]))
     assert out[..., 0].max() > 0
     assert out[cv, cu].sum() == 0  # central island is NOT filled
+
+
+def lane_change(answer, time_s=21.2):
+    return {"vehicle_id": 3, "blinker": answer, "direction": "right", "time_s": time_s}
+
+
+@pytest.mark.parametrize("answers, starts, infraction", [
+    (None, "Blinker: not checked", False),
+    ([], "Blinker: no lane change seen", False),
+    (["signalled"], "Blinker: OK", False),
+    (["can't tell"], "Blinker: can't tell for 1 of 1", False),
+    (["signalled", "can't tell"], "Blinker: can't tell for 1 of 2", False),
+    (["signalled", "not signalled"], "BLINKER INFRACTION", True),
+])
+def test_vehicle_card_calls_only_a_missing_signal_an_infraction(answers, starts, infraction):
+    from roundwatch.visualization.vehicle_card import INFRACTION_COLOUR, blinker_line, draw_vehicle_card
+
+    changes = None if answers is None else [lane_change(answer) for answer in answers]
+    text, colour = blinker_line(changes)
+    assert text.startswith(starts) and (colour == INFRACTION_COLOUR) == infraction
+    image = np.zeros((1080, 3840, 3), np.uint8)
+    draw_vehicle_card(image, 3, "car", {"label": "COMPLIANT_EXIT_1", "is_compliant": True, "features": {}}, changes)
+    assert image[:300, 1920:].any() and not image[300:].any()
+    assert (image == INFRACTION_COLOUR).all(axis=2).any() == infraction
+
+
+def test_viewer_reads_each_cars_lane_changes(tmp_path):
+    from roundwatch.visualization.viewer import load_lane_changes
+
+    path = tmp_path / "blinker_results.json"
+    assert load_lane_changes(path) is None  # a run without the blinker check
+    path.write_text(json.dumps([lane_change("signalled"), lane_change("not signalled", 30.0)]), encoding="utf-8")
+    assert [change["time_s"] for change in load_lane_changes(path)[3]] == [21.2, 30.0]

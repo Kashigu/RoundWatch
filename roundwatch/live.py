@@ -2,48 +2,53 @@
 
 Runs the synchronized co-simulation indefinitely (or until Q/Esc is pressed),
 rendering the overhead camera feed directly into an interactive desktop window
-with real-time YOLO vehicle detection and Azuma AR corridors.
+with real-time YOLO vehicle detection and Azuma AR corridors, and a label on every car that changes lane
+saying whether it signalled (roundwatch/blinkers/checker.py). Click a car for its path and a card with both verdicts.
+
+The simulation waits for each frame to be processed, so on a slow GPU the traffic runs in slow motion: no
+frames are skipped. The blinker CNN was trained on 1920x1080 images and CARLA's Epic quality; at other settings
+its answers have not been measured.
+
+Usage:
+    python -m roundwatch.live --map roundabout_2lane
+    python -m roundwatch.live --map roundabout_2lane --sumo-cfg <recording>/traffic_on/scenario.sumocfg
+    python -m roundwatch.live --map roundabout_2lane --no-window --save-video work/output/live.mp4 --seconds 60
 """
 
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import sys
 import time
+from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
 
-from roundwatch.paths import configure_sumo_environment, configured_path
-
-CARLA_ROOT = configured_path("CARLA_ROOT")
-SUMO_HOME = configure_sumo_environment()
-
-sumo_bridge_dir = str(CARLA_ROOT / "Co-Simulation" / "Sumo")
-for module_dir in (sumo_bridge_dir, str(SUMO_HOME / "tools")):
-    if module_dir not in sys.path:
-        sys.path.insert(0, module_dir)
-
+from roundwatch.simulator_paths import CARLA_ROOT  # must come before the simulator imports
 import carla
-import traci
 from sumo_integration.bridge_helper import BridgeHelper
 from sumo_integration.carla_simulation import CarlaSimulation
-from sumo_integration.constants import INVALID_ACTOR_ID
 from sumo_integration.sumo_simulation import SumoSimulation
 
 from roundwatch.app_feed import DEFAULT_PORT, LiveAppFeed
-from roundwatch.blinkers.live import BlinkerWatcher
-from roundwatch.simulation.vehicle_lights import USES_BLINKER_PARAM, carla_light_state, uses_blinker_from_param
+from roundwatch.blinkers.checker import load_checker
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.perception.detector import VehicleDetector
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
 from roundwatch.simulation.camera_rig import CameraRig
+from roundwatch.simulation.conditions import make_weather, needs_headlights
 from roundwatch.simulation.maps import dress_world, get_map, load_carla_world
+from roundwatch.simulation.record_dataset import (_move_vehicles, _read_uses_blinker, _remove_finished_vehicles,
+                                                  _show_sumo_lights, _spawn_new_vehicles)
+from roundwatch.simulation.vehicle_lights import CARLA_HEADLIGHTS
 from roundwatch.visualization.ar_overlay import AROverlayEngine
+from roundwatch.visualization.blinker_overlay import BlinkerOverlay
+from roundwatch.visualization.vehicle_card import draw_vehicle_card
 
-JUDGE_EVERY = 10  # frames between lane-rule verdicts per track (0.5 s at 20 FPS)
+IMAGE_WIDTH, IMAGE_HEIGHT = 1920, 1080  # per camera; the blinker CNN needs the size it was trained on
+CARLA_OPTIONS = ["-carla-server", "-quality-level=Epic", "-nosound", "-windowed", "-ResX=800", "-ResY=600"]
 
 
 def ensure_carla_running() -> None:
@@ -59,18 +64,14 @@ def ensure_carla_running() -> None:
 
     print("[Live Monitor] CARLA server not detected on port 2000. Launching CARLA...")
     carla_dir = str(CARLA_ROOT)
-    carla_exe = os.path.join(carla_dir, "CarlaUE4.exe")
-    DETACHED = 0x00000008
-    NEW_GROUP = 0x00000200
-    subprocess.Popen([
-        carla_exe,
-        "-carla-server",
-        "-quality-level=Low",
-        "-nosound",
-        "-windowed",
-        "-ResX=800",
-        "-ResY=600"
-    ], cwd=carla_dir, creationflags=DETACHED | NEW_GROUP, close_fds=True)
+    if sys.platform == "win32":
+        detached, new_group = 0x00000008, 0x00000200
+        subprocess.Popen([os.path.join(carla_dir, "CarlaUE4.exe"), *CARLA_OPTIONS], cwd=carla_dir,
+                         creationflags=detached | new_group, close_fds=True)
+    else:
+        off_screen = [] if os.environ.get("DISPLAY") else ["-RenderOffScreen"]
+        subprocess.Popen([os.path.join(carla_dir, "CarlaUE4.sh"), *CARLA_OPTIONS, *off_screen], cwd=carla_dir,
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     for i in range(30):
         time.sleep(1.0)
@@ -87,13 +88,19 @@ def ensure_carla_running() -> None:
 def run_live_watch(
     map_name: str = "town03",
     fps: int = 20,
+    sumo_cfg: Optional[str] = None,
+    weather_name: str = "ClearNoon",
+    blinker_weights: Optional[str] = None,
+    show_window: bool = True,
+    save_video: Optional[str] = None,
+    seconds: Optional[float] = None,
     app_port: int = DEFAULT_PORT,
     app_host: str = "127.0.0.1",
-    blinkers: bool = True,
-) -> None:
+) -> list:
+    """Run until Q/Esc (or for ``seconds``); returns the blinker verdicts."""
     dt = 1.0 / fps
     spec = get_map(map_name)
-    sumo_cfg = spec.sumo_cfg
+    sumo_cfg = sumo_cfg or spec.sumo_cfg
     print("=" * 65)
     print("STARTING LIVE CARLA + SUMO ROUNDABOUT MONITOR")
     print("=" * 65)
@@ -124,7 +131,9 @@ def run_live_watch(
             pass
     world.tick()
 
-    world.set_weather(carla.WeatherParameters.ClearNoon)
+    weather = make_weather(weather_name)
+    world.set_weather(weather)
+    headlights = needs_headlights(weather)
 
     # 2. Start SUMO
     print("[Live Monitor] Starting SUMO traffic manager...")
@@ -144,15 +153,14 @@ def run_live_watch(
     cam_pos_south, cam_rot_south = spec.cam_south.position, spec.cam_south.rotation
     cam_pos_north, cam_rot_north = spec.cam_north.position, spec.cam_north.rotation
 
-    camera_rig_south = CameraRig(world, image_size=(1280, 720), fov=90.0)
+    camera_rig_south = CameraRig(world, image_size=(IMAGE_WIDTH, IMAGE_HEIGHT), fov=90.0)
     camera_rig_south.spawn_camera(cam_pos_south, cam_rot_south)
 
-    camera_rig_north = CameraRig(world, image_size=(1280, 720), fov=90.0)
+    camera_rig_north = CameraRig(world, image_size=(IMAGE_WIDTH, IMAGE_HEIGHT), fov=90.0)
     camera_rig_north.spawn_camera(cam_pos_north, cam_rot_north)
 
     # 4. Perception & Unified Dual-Camera Tracking Engine
     # YOLO11s + BoT-SORT per camera (one instance each: BoT-SORT state is per stream).
-    # Benchmark (docs/benchmark_results/clear_noon_02): 720p frames -> imgsz 1280, mAP50 0.818, ~15 ms/cam.
     detector_s = VehicleDetector(model_name="yolo11s.pt", confidence_thresh=0.25, device="cuda:0")
     detector_n = VehicleDetector(model_name="yolo11s.pt", confidence_thresh=0.25, device="cuda:0")
     tracker = DynamicMultiCameraTracker(
@@ -166,37 +174,40 @@ def run_live_watch(
     )
     judge_every = max(1, int(round(0.5 * fps)))
     rules = LaneRuleEngine.for_map(spec.name)  # lane-rule verdicts (3 classes; cutoffs out of scope)
+    blinker_checker = load_checker(spec.name, blinker_weights)  # None without weights
+    blinker_overlay = BlinkerOverlay()
+    blinker_verdicts: list = []
     # AR corridors from the lane map, projected with each camera's pose ('L' toggles the lane-map layer)
-    lens_south = PinholeCamera.from_pose(spec.cam_south, 1280, 720, 90.0)
-    lens_north = PinholeCamera.from_pose(spec.cam_north, 1280, 720, 90.0)
+    lens_south = PinholeCamera.from_pose(spec.cam_south, IMAGE_WIDTH, IMAGE_HEIGHT, 90.0)
+    lens_north = PinholeCamera.from_pose(spec.cam_north, IMAGE_WIDTH, IMAGE_HEIGHT, 90.0)
     ar_engine_south = AROverlayEngine(rules.lane_map, lens_south)
     ar_engine_north = AROverlayEngine(rules.lane_map, lens_north)
-    # Final verdicts (and an image of each infraction) for the Android app, over HTTP
+    # Final verdicts, blinker answers and an image of each infraction for the Android app, over HTTP
     app_feed = LiveAppFeed(rules, spec.name, {1: lens_south, 2: lens_north},
                            (spec.cam_south.position, spec.cam_north.position), fps, port=app_port, host=app_host)
-    # Did each car signal before changing lanes on the ring? (blinker CNN, roundwatch/blinkers/live.py)
-    blinker_watcher = None
-    if blinkers:
-        try:
-            blinker_watcher = BlinkerWatcher(rules.lane_map)
-            print("[blinkers] CNN loaded: lane changes on the ring are checked for a blinker")
-        except Exception as error:  # noqa: BLE001 - no torch or no weights: run without it
-            print(f"[blinkers] off ({error})")
     if app_port:
         print(f"[app feed] serving on port {app_port}; phone on USB: adb reverse tcp:{app_port} tcp:{app_port}")
 
-    # Window setup: Side-by-side dual camera composite (2560x720 displayed scaled to 1600x450 or full window)
+    # Window setup: side-by-side dual camera composite, scaled to the window
     window_name = "RoundWatch: Dual-Camera Live CARLA + SUMO Supervision (South & North Poles)"
-    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(window_name, 1600, 450)
+    if show_window:
+        cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(window_name, 1600, 450)
+    video_writer = None
+    if save_video:
+        os.makedirs(os.path.dirname(os.path.abspath(save_video)), exist_ok=True)
+        video_writer = cv2.VideoWriter(save_video, cv2.VideoWriter_fourcc(*"mp4v"), fps, (2 * IMAGE_WIDTH, IMAGE_HEIGHT))
 
     sumo2carla_ids: dict = {}
+    uses_blinker: dict = {}  # sumo id -> whether the car shows its blinkers
+    light_bits_sent: dict = {}  # carla id -> last light bits sent to CARLA
+    base_light_bits = CARLA_HEADLIGHTS if headlights else 0
     accumulated_tracks: dict = {}
     compliance_results: dict = {}
     step = 0
     selected_id: Optional[int] = None
     last_active_tracks: List[Dict[str, Any]] = []
-    last_pane_w = 1280
+    last_pane_w = IMAGE_WIDTH
 
     def on_mouse(event: int, x: int, y: int, flags: int, param: Any) -> None:
         nonlocal selected_id
@@ -222,14 +233,13 @@ def run_live_watch(
             else:
                 selected_id = None
 
-    cv2.setMouseCallback(window_name, on_mouse)
+    if show_window:
+        cv2.setMouseCallback(window_name, on_mouse)
 
     print("\n[Live Monitor] UNIFIED DUAL-CAMERA LIVE STREAM ACTIVE! Press 'q' or 'ESC' in window to stop, 'L' to show the lane map.")
 
-    uses_blinker: dict = {}  # sumo id -> whether the car shows its blinkers
-    lights_sent: dict = {}   # carla id -> light bits last sent
     try:
-        while True:
+        while seconds is None or step < seconds * fps:
             t_start = time.time()
             timestamp = step * dt
 
@@ -237,43 +247,13 @@ def run_live_watch(
             sumo_sim.tick()
             carla_sim.tick()
 
-            # Sync vehicles
-            sumo_spawned = sumo_sim.spawned_actors - set(sumo2carla_ids.keys())
-            for s_id in sumo_spawned:
-                sumo_sim.subscribe(s_id)
-                s_actor = sumo_sim.get_actor(s_id)
-                bp = BridgeHelper.get_carla_blueprint(s_actor, False)
-                if bp is not None:
-                    c_trans = BridgeHelper.get_carla_transform(s_actor.transform, s_actor.extent)
-                    c_id = carla_sim.spawn_actor(bp, c_trans)
-                    if c_id != INVALID_ACTOR_ID:
-                        sumo2carla_ids[s_id] = c_id
-                else:
-                    sumo_sim.unsubscribe(s_id)
-
-            for s_id in sumo_sim.destroyed_actors:
-                if s_id in sumo2carla_ids:
-                    c_id = sumo2carla_ids.pop(s_id)
-                    carla_sim.destroy_actor(c_id)
-
-            for s_id in list(sumo2carla_ids.keys()):
-                c_id = sumo2carla_ids[s_id]
-                s_actor = sumo_sim.get_actor(s_id)
-                c_trans = BridgeHelper.get_carla_transform(s_actor.transform, s_actor.extent)
-                # SUMO's blinkers and brake lights on the CARLA car, so the blinker CNN has lamps to see
-                # (a car marked uses_blinker=no in its scenario drives the same but never signals)
-                if s_id not in uses_blinker:
-                    try:
-                        uses_blinker[s_id] = uses_blinker_from_param(
-                            traci.vehicle.getParameter(s_id, USES_BLINKER_PARAM))
-                    except traci.exceptions.TraCIException:
-                        uses_blinker[s_id] = True
-                lights = carla_light_state(0, s_actor.signals, blinkers=uses_blinker[s_id])
-                if lights_sent.get(c_id) == lights:
-                    lights = None
-                else:
-                    lights_sent[c_id] = lights
-                carla_sim.synchronize_vehicle(c_id, c_trans, lights)
+            # Sync vehicles, with SUMO's blinkers and brake lights
+            sumo2carla_ids = _spawn_new_vehicles(sumo_sim, carla_sim, world, sumo2carla_ids, headlights)
+            sumo2carla_ids = _remove_finished_vehicles(sumo_sim, carla_sim, sumo2carla_ids)
+            _move_vehicles(sumo_sim, carla_sim, sumo2carla_ids)
+            uses_blinker = _read_uses_blinker(uses_blinker, sumo2carla_ids)
+            light_bits_sent = _show_sumo_lights(sumo_sim, world, sumo2carla_ids, uses_blinker, base_light_bits,
+                                                light_bits_sent)
 
             # Retrieve frames from both cameras
             frame_s = camera_rig_south.latest_frame
@@ -300,6 +280,15 @@ def run_live_watch(
             )
             last_active_tracks = active_tracks
 
+            if blinker_checker is not None:
+                new_verdicts = blinker_checker.update(step, {"south": frame_s, "north": frame_n}, active_tracks)
+                blinker_verdicts += new_verdicts
+                blinker_overlay.add(new_verdicts)
+                for verdict in new_verdicts:
+                    app_feed.add_blinker(verdict.as_dict(fps))
+                    print(f"[Live Monitor] {timestamp:6.1f} s  vehicle {verdict.change.vehicle_id} changed lane "
+                          f"({verdict.change.direction}): {verdict.answer}")
+
             # 3. Update trajectories and compliance
             for trk in active_tracks:
                 tid = trk["id"]
@@ -318,12 +307,6 @@ def run_live_watch(
                     res["raw_trajectory"] = accumulated_tracks[tid]
                     compliance_results[tid] = res
 
-            if blinker_watcher is not None:
-                blinker_watcher.update(step, {1: frame_s, 2: frame_n}, active_tracks)
-                for tid, res in compliance_results.items():
-                    blinker = blinker_watcher.result(tid)
-                    if blinker is not None:
-                        res["blinker"] = blinker
             app_feed.update(step, {1: frame_s, 2: frame_n}, active_tracks, compliance_results, accumulated_tracks)
 
             selected_traj = accumulated_tracks.get(selected_id) if selected_id is not None else None
@@ -376,6 +359,9 @@ def run_live_watch(
                 selected_trajectory=selected_traj,
             )
 
+            blinker_overlay.draw(annotated_s, step, active_tracks, "active_s")
+            blinker_overlay.draw(annotated_n, step, active_tracks, "active_n")
+
             # Watermark panes with unified tracking information
             cv2.putText(annotated_s, "CAM 1: SOUTH POLE (Splitter Island)", (20, 35),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
@@ -392,6 +378,13 @@ def run_live_watch(
             # Draw divider line between cameras
             cv2.line(annotated_composite, (pane_w, 0), (pane_w, height), (255, 255, 255), 2)
 
+            if selected_id is not None:
+                lane_changes = None if blinker_checker is None else [
+                    verdict.as_dict(fps) for verdict in blinker_verdicts if verdict.change.vehicle_id == selected_id]
+                class_name = next((trk["class_name"] for trk in active_tracks if trk["id"] == selected_id), "car")
+                draw_vehicle_card(annotated_composite, selected_id, class_name,
+                                  compliance_results.get(selected_id, {}), lane_changes)
+
             # Header Status Banner
             cv2.rectangle(annotated_composite, (20, height - 70), (700, height - 20), (20, 20, 20), -1)
             cv2.rectangle(annotated_composite, (20, height - 70), (700, height - 20), (70, 70, 70), 1)
@@ -405,8 +398,12 @@ def run_live_watch(
                 2,
             )
 
-            cv2.imshow(window_name, annotated_composite)
-            key = cv2.waitKey(1) & 0xFF
+            if video_writer is not None:
+                video_writer.write(annotated_composite)
+            key = 0xFF  # no key pressed
+            if show_window:
+                cv2.imshow(window_name, annotated_composite)
+                key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break
             if key in (ord("l"), ord("L")):
@@ -423,13 +420,17 @@ def run_live_watch(
 
     finally:
         print("[Live Monitor] Shutting down simulation...")
-        cv2.destroyAllWindows()
+        if show_window:
+            cv2.destroyAllWindows()
+        if video_writer is not None:
+            video_writer.release()
         app_feed.close()
         camera_rig_south.destroy()
         camera_rig_north.destroy()
         carla_sim.close()
         sumo_sim.close()
         print("[Live Monitor] Stopped cleanly.")
+    return blinker_verdicts
 
 
 if __name__ == "__main__":
@@ -440,12 +441,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Live CARLA + SUMO roundabout monitor")
     parser.add_argument("--map", default="town03", choices=sorted(MAPS), help="roundabout scenario to co-simulate")
     parser.add_argument("--fps", type=int, default=20)
+    parser.add_argument("--sumo-cfg", default=None, help="other traffic than the map's own, e.g. a recording's "
+                                                         "traffic_on/scenario.sumocfg")
+    parser.add_argument("--weather", default="ClearNoon", help="same names as record_dataset.py --weather")
+    parser.add_argument("--blinker-weights", default=None, help="blinker CNN (default: models/blinker_cnn.pt)")
+    parser.add_argument("--no-window", action="store_true", help="for machines without a display; use --seconds")
+    parser.add_argument("--save-video", default=None, help="also write what the window shows to this .mp4")
+    parser.add_argument("--seconds", type=float, default=None, help="simulated seconds to run (default: until Q)")
     parser.add_argument("--app-port", type=int, default=DEFAULT_PORT,
                         help="port of the Android app's live feed (0: off)")
     parser.add_argument("--app-host", default="127.0.0.1",
                         help="127.0.0.1: only this PC (phone on USB with adb reverse); 0.0.0.0: the whole network "
                              "(Wi-Fi), readable by anyone on it")
-    parser.add_argument("--no-blinkers", action="store_true", help="don't run the blinker CNN")
     args = parser.parse_args()
-    run_live_watch(map_name=args.map, fps=args.fps, app_port=args.app_port, app_host=args.app_host,
-                   blinkers=not args.no_blinkers)
+    run_live_watch(map_name=args.map, fps=args.fps, sumo_cfg=args.sumo_cfg, weather_name=args.weather,
+                   blinker_weights=args.blinker_weights, show_window=not args.no_window, save_video=args.save_video,
+                   seconds=args.seconds, app_port=args.app_port, app_host=args.app_host)

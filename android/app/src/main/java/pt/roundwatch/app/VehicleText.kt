@@ -79,6 +79,8 @@ fun Context.blinkerText(vehicle: VehicleResult): String? {
         Blinker.NOT_SIGNALLED -> R.string.blinker_not_signalled
         Blinker.CANT_TELL -> R.string.blinker_cant_tell
     }
-    val changes = resources.getQuantityString(R.plurals.lane_changes, vehicle.laneChanges, vehicle.laneChanges)
+    val count = resources.getQuantityString(R.plurals.lane_changes, vehicle.laneChanges, vehicle.laneChanges)
+    val changes = if (vehicle.laneChangeTimes.isEmpty()) count
+    else getString(R.string.lane_changes_at, count, vehicle.laneChangeTimes.joinToString(", ") { clock(it) })
     return getString(R.string.blinker_value, getString(answer), changes)
 }

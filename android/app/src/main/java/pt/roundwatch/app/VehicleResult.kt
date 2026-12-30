@@ -35,6 +35,8 @@ data class VehicleResult(
     /** Null when the car did not change lanes on the ring, or nobody ran the blinker CNN. */
     val blinker: Blinker? = null,
     val laneChanges: Int = 0,
+    /** Seconds into the session of each lane change, for the detail screen. */
+    val laneChangeTimes: List<Float> = emptyList(),
 ) {
     /** The pipeline also sets is_compliant on cars it could not judge, so the label decides. */
     val verdict: Verdict
@@ -76,6 +78,7 @@ object ResultsParser {
                 },
                 blinker = Blinker.from(blinker?.optString("result")),
                 laneChanges = blinker?.optInt("lane_changes") ?: 0,
+                laneChangeTimes = blinker?.optJSONArray("changes").objects().map { it.getDouble("time_s").toFloat() },
             )
         }.sortedBy { it.id }.toList()
     }
@@ -86,5 +89,9 @@ object ResultsParser {
 /** The elements of an array of arrays; empty if the array is missing. */
 fun JSONArray?.items(): List<JSONArray> =
     if (this == null) emptyList() else List(length()) { getJSONArray(it) }
+
+/** The objects of an array of objects; empty if the array is missing. */
+fun JSONArray?.objects(): List<JSONObject> =
+    if (this == null) emptyList() else List(length()) { getJSONObject(it) }
 
 fun JSONArray.point() = Point(getDouble(0).toFloat(), getDouble(1).toFloat())

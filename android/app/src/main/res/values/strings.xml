@@ -108,6 +108,7 @@
     <string name="blinker_signalled">Sinalizou</string>
     <string name="blinker_not_signalled">Não sinalizou</string>
     <string name="blinker_cant_tell">Não deu para ver</string>
+    <string name="lane_changes_at">%1$s, às %2$s</string>
     <string name="no_blinker_short">Sem pisca (experimental)</string>
     <plurals name="lane_changes">
         <item quantity="one">%d mudança de via</item>
