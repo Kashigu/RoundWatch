@@ -32,6 +32,7 @@ from sumo_integration.carla_simulation import CarlaSimulation
 from sumo_integration.sumo_simulation import SumoSimulation
 
 from roundwatch.blinkers.checker import load_checker
+from roundwatch.blinkers.rule import RING_EXIT
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.perception.detector import VehicleDetector
@@ -275,8 +276,10 @@ def run_live_watch(
                 blinker_verdicts += new_verdicts
                 blinker_overlay.add(new_verdicts)
                 for verdict in new_verdicts:
-                    print(f"[Live Monitor] {timestamp:6.1f} s  vehicle {verdict.change.vehicle_id} changed lane "
-                          f"({verdict.change.direction}): {verdict.answer}")
+                    move = ("left the ring" if verdict.change.kind == RING_EXIT
+                            else f"changed lane ({verdict.change.direction})")
+                    print(f"[Live Monitor] {timestamp:6.1f} s  vehicle {verdict.change.vehicle_id} {move}: "
+                          f"{verdict.answer}")
 
             # 3. Update trajectories and compliance
             for trk in active_tracks:
@@ -426,7 +429,7 @@ if __name__ == "__main__":
     parser.add_argument("--sumo-cfg", default=None, help="other traffic than the map's own, e.g. a recording's "
                                                          "traffic_on/scenario.sumocfg")
     parser.add_argument("--weather", default="ClearNoon", help="same names as record_dataset.py --weather")
-    parser.add_argument("--blinker-weights", default=None, help="blinker CNN (default: models/blinker_cnn.pt)")
+    parser.add_argument("--blinker-weights", default=None, help="blinker CNN (default: models/blinker_cnn_faint_seed2.pt)")
     parser.add_argument("--no-window", action="store_true", help="for machines without a display; use --seconds")
     parser.add_argument("--save-video", default=None, help="also write what the window shows to this .mp4")
     parser.add_argument("--seconds", type=float, default=None, help="simulated seconds to run (default: until Q)")

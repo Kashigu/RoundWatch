@@ -4,7 +4,7 @@ Reads a recording with the south and north panes side by side, runs YOLO + BoT-S
 and the cross-camera fusion, draws the vehicle IDs, and writes to the output folder:
 ``roundwatch_ar_annotated.mp4``, ``tracks.json`` (with each vehicle's road-plane trajectory),
 ``compliance_results.json`` (lane-rule verdict per vehicle: roundwatch/compliance/lane_rules.py,
-3 classes, direct cutoffs out of scope), ``blinker_results.json`` (every lane change, and whether the car
+3 classes, direct cutoffs out of scope), ``blinker_results.json`` (every lane change and ring exit, and whether the car
 signalled: roundwatch/blinkers/checker.py) and ``benchmark_report.json`` (verdict counts, and tracking
 scored in road coordinates when the video has ground truth: roundwatch/bench/pipeline_report.py).
 
@@ -59,7 +59,7 @@ def run_full_pipeline(
     (``roundwatch/simulation/maps.py``); it must match the map the video was recorded on.
     ``gt_path``: ground truth recorded with the video, to score tracking in the run report;
     by default the default video's own ground truth, and none for any other video.
-    ``blinker_weights``: the blinker CNN (default models/blinker_cnn.pt; without it blinkers are not checked).
+    ``blinker_weights``: the blinker CNN (default models/blinker_cnn_faint_seed2.pt; without it blinkers are not checked).
     """
     video_file = project_file(video_path)
     if not video_file.is_file():
@@ -258,7 +258,7 @@ def run_full_pipeline(
         blinker_json_path.write_text(json.dumps([verdict.as_dict(fps) for verdict in blinker_verdicts], indent=2) + "\n",
                                      encoding="utf-8")
         answers = Counter(verdict.answer for verdict in blinker_verdicts)
-        print(f"  Blinkers Exported:   {blinker_json_path} ({len(blinker_verdicts)} lane changes: "
+        print(f"  Blinkers Exported:   {blinker_json_path} ({len(blinker_verdicts)} lane changes and ring exits: "
               f"{', '.join(f'{answer} {count}' for answer, count in sorted(answers.items())) or 'none'})")
 
     # Run report: verdict counts, and tracking scored against ground truth when the video has it
@@ -312,7 +312,7 @@ def main() -> None:
                         help="ground truth recorded with the video (carla_sumo_gt.json list or gt.jsonl), to score "
                              "tracking in benchmark_report.json (default: the default video's own; none otherwise)")
     parser.add_argument("--blinker-weights", default=None,
-                        help="blinker CNN (default: models/blinker_cnn.pt; blinkers are not checked if it is missing)")
+                        help="blinker CNN (default: models/blinker_cnn_faint_seed2.pt; blinkers are not checked if it is missing)")
     args = parser.parse_args()
 
     run_full_pipeline(

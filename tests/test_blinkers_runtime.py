@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
-from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED, WINDOW_FRAMES, judge_lane_change
-from roundwatch.blinkers.runtime import (HISTORY_FRAMES, MAX_GAP_FRAMES, MIN_FRAMES_IN_OLD_LANE, SETTLE_FRAMES,
+from roundwatch.blinkers.rule import (CANNOT_TELL, LANE_CHANGE, NOT_SIGNALLED, RING_EXIT, SIGNALLED, WINDOW_FRAMES,
+                                      judge_lane_change)
+from roundwatch.blinkers.runtime import (HISTORY_FRAMES, MAX_GAP_FRAMES, MIN_FRAMES_IN_OLD_LANE,
+                                         MIN_RING_FRAMES, SETTLE_FRAMES,
                                          BlinkerHistory, LaneChangeDetector, find_tracked_lane_changes)
 from roundwatch.compliance.lane_map import load_lane_map
 
@@ -24,6 +27,7 @@ START_DEG, DEG_PER_FRAME = 136.0, 0.4  # the ring is driven with the angle going
 LONG_FRAMES = MIN_FRAMES_IN_OLD_LANE + 5  # long enough in a lane for leaving it to count
 # Entry S's junction lane overlaps the outer ring lane at 50-84 degrees and the inner one at 50-72
 UNDER_ENTRY_S_DEG, PAST_ENTRY_S_DEG = 80.0, 48.0
+EXIT_S_DEG, EXIT_M_PER_FRAME = 100.0, 0.5  # exit S leaves the ring about here
 VEHICLE = 7
 
 
@@ -185,6 +189,63 @@ def test_a_position_jump_between_cameras_is_the_same_car(lane_map):
     after = ring_drive(lane_map, [INNER_M] * 10, first_frame=LONG_FRAMES, start_deg=START_DEG - LONG_FRAMES * DEG_PER_FRAME - 14)
     assert 3.5 < math.dist(before[-1][1:], after[0][1:]) < 4.5
     assert handover_frames(lane_map, before + after) == []
+
+
+def ring_drive_to_exit_s(lane_map, offsets_m: list[float]) -> list[tuple[int, float, float]]:
+    """Along the ring, ending where exit S leaves it."""
+    return ring_drive(lane_map, offsets_m, start_deg=EXIT_S_DEG + (len(offsets_m) - 1) * DEG_PER_FRAME)
+
+
+def exit_drive(lane_map, first_frame: int, frames: int = 20) -> list[tuple[int, float, float]]:
+    """Out of the ring onto exit S, from the first point that is off the ring's lanes."""
+    exit_s = [lane for lane in lane_map.lanes if lane.zone == "exit" and lane.leg == "S" and lane.lane_from_inside == 1]
+    points = [lane.centreline.interpolate(distance_m)
+              for lane in sorted(exit_s, key=lambda lane: not lane.is_connection)  # the junction lane, then the road
+              for distance_m in np.arange(0, lane.centreline.length, EXIT_M_PER_FRAME)]
+    off_the_ring = [point for point in points if lane_map.locate(point.x, point.y).zone == "exit"][:frames]
+    return [(first_frame + step, point.x, point.y) for step, point in enumerate(off_the_ring)]
+
+
+def ring_exits(lane_map, positions) -> list:
+    return [change for change in find_tracked_lane_changes(lane_map, VEHICLE, positions) if change.kind == RING_EXIT]
+
+
+def test_leaving_the_ring_is_reported_once_dated_to_the_first_frame_on_the_exit(lane_map):
+    positions = ring_drive_to_exit_s(lane_map, [OUTER_M] * LONG_FRAMES) + exit_drive(lane_map, LONG_FRAMES)
+    (change,) = find_tracked_lane_changes(lane_map, VEHICLE, positions)
+    assert (change.kind, change.direction, change.from_lane, change.zone, change.leg) == (RING_EXIT, "right", 1, "exit", "S")
+    assert (change.frame, change.confirmed_frame) == (LONG_FRAMES, LONG_FRAMES + SETTLE_FRAMES - 1)
+
+
+def test_a_car_that_leaves_before_its_ring_lane_has_settled_is_reported(lane_map):
+    near_line = ring_drive_to_exit_s(lane_map, [NEAR_LINE_OUTER_M] * MIN_RING_FRAMES)
+    (change,) = ring_exits(lane_map, near_line + exit_drive(lane_map, MIN_RING_FRAMES))
+    assert (change.frame, change.from_lane) == (MIN_RING_FRAMES, None)
+
+
+def test_jitter_at_the_edge_of_the_ring_gives_one_exit(lane_map):
+    in_ring = ring_drive_to_exit_s(lane_map, [OUTER_M] * LONG_FRAMES)
+    ring_edge, exit_edge = in_ring[-1][1:], exit_drive(lane_map, 0)[0][1:]
+    jitter = [(LONG_FRAMES + step, *place) for step, place in enumerate([exit_edge, exit_edge, ring_edge] * 4)]
+    on_exit = exit_drive(lane_map, LONG_FRAMES + len(jitter))
+    assert [change.frame for change in ring_exits(lane_map, in_ring + jitter + on_exit)] == [on_exit[0][0]]
+
+
+def test_a_glimpse_of_the_exit_while_driving_past_it_is_not_an_exit(lane_map):
+    before = ring_drive_to_exit_s(lane_map, [OUTER_M] * LONG_FRAMES)
+    glimpse = [(LONG_FRAMES + step, *exit_drive(lane_map, 0)[0][1:]) for step in range(SETTLE_FRAMES - 1)]
+    past_it = ring_drive(lane_map, [OUTER_M] * 20, first_frame=LONG_FRAMES + len(glimpse), start_deg=EXIT_S_DEG - 1)
+    assert ring_exits(lane_map, before + glimpse + past_it) == []
+
+
+def test_a_car_first_seen_on_the_exit_is_not_reported(lane_map):
+    assert find_tracked_lane_changes(lane_map, VEHICLE, exit_drive(lane_map, 0)) == []
+
+
+def test_a_lane_change_in_the_ring_and_the_exit_after_it_are_both_reported(lane_map):
+    in_ring = ring_drive_to_exit_s(lane_map, [INNER_M] * LONG_FRAMES + [OUTER_M] * 15)
+    changes = find_tracked_lane_changes(lane_map, VEHICLE, in_ring + exit_drive(lane_map, len(in_ring)))
+    assert [(change.kind, change.frame) for change in changes] == [(LANE_CHANGE, LONG_FRAMES), (RING_EXIT, len(in_ring))]
 
 
 def test_the_history_still_holds_the_window_when_a_change_is_known_late():

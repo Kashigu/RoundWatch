@@ -7,7 +7,7 @@ from typing import Any, Mapping, Optional, Sequence
 import cv2
 import numpy as np
 
-from roundwatch.blinkers.rule import NOT_SIGNALLED, SIGNALLED
+from roundwatch.blinkers.rule import NOT_SIGNALLED, RING_EXIT, SIGNALLED
 
 # Constants
 SELECTED_COLOUR, INFRACTION_COLOUR, OK_COLOUR = (0, 220, 255), (70, 70, 255), (80, 220, 80)  # BGR
@@ -18,23 +18,27 @@ MARGIN_PX, PADDING_PX, LINE_PX = 20, 16, 30
 FULL_SIZE_WIDTH_PX = 2560  # wider images are shown shrunk to the window, so the card is drawn larger on them
 
 
+def _move_name(change: Mapping[str, Any]) -> str:
+    return "leaving the ring" if change.get("kind") == RING_EXIT else f"lane change {change['direction']}"
+
+
 def blinker_line(lane_changes: Optional[Sequence[Mapping[str, Any]]]) -> tuple[str, tuple[int, int, int]]:
-    """(text, colour) for one car's lane changes, as in blinker_results.json; None when blinkers were not checked.
+    """(text, colour) for one car's lane changes and ring exit, as in blinker_results.json; None when blinkers were not checked.
 
     "Can't tell" is never shown as an infraction, nor as correct.
     """
     if lane_changes is None:
         return "Blinker: not checked", TEXT_COLOUR
     if not lane_changes:
-        return "Blinker: no lane change seen", TEXT_COLOUR
+        return "Blinker: no lane change or exit seen", TEXT_COLOUR
     not_signalled = [change for change in lane_changes if change["blinker"] == NOT_SIGNALLED]
     if not_signalled:
-        when = ", ".join(f"{change['direction']} at {change['time_s']:.1f} s" for change in not_signalled)
-        return f"BLINKER INFRACTION: changed lane without signalling ({when})", INFRACTION_COLOUR
+        when = ", ".join(f"{_move_name(change)} at {change['time_s']:.1f} s" for change in not_signalled)
+        return f"BLINKER INFRACTION: did not signal ({when})", INFRACTION_COLOUR
     signalled = sum(change["blinker"] == SIGNALLED for change in lane_changes)
     if signalled == len(lane_changes):
-        return f"Blinker: OK, signalled {signalled} of {signalled} lane changes", OK_COLOUR
-    return (f"Blinker: can't tell for {len(lane_changes) - signalled} of {len(lane_changes)} lane changes "
+        return f"Blinker: OK, signalled {signalled} of {signalled} moves", OK_COLOUR
+    return (f"Blinker: can't tell for {len(lane_changes) - signalled} of {len(lane_changes)} moves "
             f"(car too small or not seen long enough)"), TEXT_COLOUR
 
 
