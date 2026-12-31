@@ -43,7 +43,7 @@ class BlinkerVerdict:
         """For the pipeline's blinker_results.json."""
         change = self.change
         return {"vehicle_id": change.vehicle_id, "frame": change.frame, "time_s": round(change.frame / fps, 2),
-                "known_at_frame": change.confirmed_frame, "direction": change.direction,
+                "known_at_frame": change.confirmed_frame, "kind": change.kind, "direction": change.direction,
                 "from_lane": change.from_lane, "to_lane": change.to_lane, "zone": change.zone, "leg": change.leg,
                 "blinker": self.answer, "lit_frames": sum(lit for view in self.views for _, lit in view),
                 "frames_seen": [len(view) for view in self.views]}

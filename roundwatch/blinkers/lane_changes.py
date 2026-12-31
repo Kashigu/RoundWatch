@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from roundwatch.blinkers.rule import LANE_CHANGE
+
 
 class LaneChange(NamedTuple):
     sumo_id: str
     frame: int  # first frame in the new lane
     direction: str  # "left" or "right"
+    kind: str = LANE_CHANGE  # or RING_EXIT, which find_lane_changes does not look for
 
 
 def find_lane_changes(frames: list[dict]) -> list[LaneChange]:

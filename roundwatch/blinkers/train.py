@@ -27,7 +27,7 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 from roundwatch.blinkers.dataset import load_samples
-from roundwatch.blinkers.model import (DEFAULT_WEIGHTS, BlinkerCNN, lit_probabilities, pad_crop, pick_device,
+from roundwatch.blinkers.model import (TRAINED_WEIGHTS, BlinkerCNN, lit_probabilities, pad_crop, pick_device,
                                        read_crop, save_model, to_tensor)
 from roundwatch.paths import BLINKER_DATASET_DIR
 
@@ -176,7 +176,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--workers", type=int, default=0, help="processes that load images (each one uses RAM)")
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, cuda:1 ...")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--out", type=Path, default=DEFAULT_WEIGHTS)
+    parser.add_argument("--out", type=Path, default=TRAINED_WEIGHTS)
     args = parser.parse_args(argv)
 
     train_samples, val_samples = split_samples(load_samples(args.dataset), args.val_recordings)

@@ -2,8 +2,8 @@
 
 Plan step 6 (docs/blinkers/cnn_plan.md). YOLO + BoT-SORT boxes -> cross-camera fusion -> lane changes, CNN and rule
 (roundwatch/blinkers/checker.py), with nothing taken from the simulator. Both runs are judged: with blinkers (right
-answer: signalled) and without (right answer: not signalled, an infraction). Every true lane change ends up right,
-wrong, "can't tell" or not detected; lane changes that never happened are listed with the verdict they got.
+answer: signalled) and without (right answer: not signalled, an infraction). Every true lane change and ring exit ends
+up right, wrong, "can't tell" or not detected; lane changes that never happened are listed with the verdict they got.
 
 The YOLO boxes are saved by roundwatch/blinkers/yolo_boxes.py, so only the first test of a recording runs YOLO.
 
@@ -25,11 +25,11 @@ import cv2
 import torch
 
 from lane_change_accuracy import (TRACKER_MAX_AGE_S, TRACKER_MIN_CONFIRM_DISP_M, TRACKER_MIN_HITS,
-                                  match_tracks_to_cars, read_ground_truth, score, true_lane_changes)
+                                  match_tracks_to_cars, of_kind, read_ground_truth, score, true_lane_changes)
 from roundwatch.blinkers.checker import BlinkerChecker, BlinkerVerdict
 from roundwatch.blinkers.model import DEFAULT_WEIGHTS, load_model, pick_device
-from roundwatch.blinkers.rule import (CANNOT_TELL, DEFAULT_MIN_BOX_AREA, NOT_SIGNALLED, SIGNALLED, WINDOW_FRAMES,
-                                      judge_lane_change)
+from roundwatch.blinkers.rule import (CANNOT_TELL, DEFAULT_MIN_BOX_AREA, LANE_CHANGE, NOT_SIGNALLED, RING_EXIT, SIGNALLED,
+                                      WINDOW_FRAMES, judge_lane_change)
 from roundwatch.blinkers.yolo_boxes import CAMERA_NAMES, YoloBox, _images, tracked_boxes
 from roundwatch.compliance.lane_map import load_lane_map
 from roundwatch.perception.tracker import DynamicMultiCameraTracker
@@ -79,12 +79,14 @@ def check_run(recording: Path, run: str, weights: Path) -> tuple[list[dict], lis
     return positions, verdicts, checker_s / frame_count
 
 
-def report_run(recording: Path, run: str, positions: list[dict], verdicts: list[BlinkerVerdict]) -> dict:
-    """Print the details of one run; returns lit frames needed -> counts."""
+def report_run(recording: Path, run: str, positions: list[dict], verdicts: list[BlinkerVerdict],
+               kind: str) -> dict:
+    """Print the details of one run's lane changes or ring exits; returns lit frames needed -> counts."""
     frames = read_ground_truth(recording / run)
     lane_map = load_lane_map(json.loads((recording / run / "meta.json").read_text(encoding="utf-8"))["map"])
     cars_of_track = match_tracks_to_cars(positions, frames)
-    verdict_of = {(verdict.change.vehicle_id, verdict.change.frame): verdict for verdict in verdicts}
+    verdict_of = {(verdict.change.vehicle_id, verdict.change.frame): verdict for verdict in verdicts
+                  if verdict.change.kind == kind}
     frames_of_car: dict[str, set[int]] = {}
     for track in cars_of_track.values():
         for frame, sumo_id in track.items():
@@ -103,11 +105,11 @@ def report_run(recording: Path, run: str, positions: list[dict], verdicts: list[
         shown = any((sumo_id, before) in signalling for before in range(frame - WINDOW_FRAMES, frame))
         return SIGNALLED if shown else NOT_SIGNALLED
 
-    changes = true_lane_changes(frames, lane_map)
-    result = score(changes, [verdict.change for verdict in verdicts], car_of, tracked_at)
+    changes = of_kind(true_lane_changes(frames, lane_map), kind)
+    result = score(changes, [verdict.change for verdict in verdict_of.values()], car_of, tracked_at)
     counts = {needed: Counter(true=len(changes), undetected=len(result["missed"]) + len(result["not_tracked"]))
               for needed in LIT_FRAMES_TO_COMPARE}
-    print(f"\nRun {run}: {len(changes)} true lane changes, {len(result['found'])} detected")
+    print(f"\nRun {run}: {len(changes)} true {kind}s, {len(result['found'])} detected")
     for true in result["missed"] + result["not_tracked"]:
         print(f"  not detected: {true.sumo_id} frame {true.frame}")
     for true, change in [*result["found"], *((None, change) for change, _ in result["false"])]:
@@ -136,15 +138,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         jobs = {run: workers.submit(check_run, args.recording, run, args.weights) for run in RUNS}
         results = {run: job.result() for run, job in jobs.items()}
     print(f"{args.recording.name} | {args.weights.name}")
-    counts = {run: report_run(args.recording, run, *results[run][:2]) for run in RUNS}
-    print(f"\n{'lit frames':>10} {'cars that':>14} | {'right':>5} {'wrong':>5} {'cannot tell':>11} {'undetected':>10} "
+    for kind in (LANE_CHANGE, RING_EXIT):
+        print_counts(kind, {run: report_run(args.recording, run, *results[run][:2], kind) for run in RUNS})
+    print(f"checker: {max(result[2] for result in results.values()) * 1000:.1f} ms per frame (two runs at once)")
+
+
+def print_counts(kind: str, counts: dict[str, dict]) -> None:
+    print(f"\n{kind}s\n{'lit frames':>10} {'cars that':>14} | {'right':>5} {'wrong':>5} {'cannot tell':>11} {'undetected':>10} "
           f"| false changes called an infraction")
     for needed in LIT_FRAMES_TO_COMPARE:
         for run in RUNS:
             row = counts[run][needed]
             print(f"{needed:>10} {'signalled' if run == 'on' else 'did not':>14} | {row['right']:>5} {row['wrong']:>5} "
                   f"{row['cannot_tell']:>11} {row['undetected']:>10} | {row[f'false_change_{NOT_SIGNALLED}']}")
-    print(f"checker: {max(result[2] for result in results.values()) * 1000:.1f} ms per frame (two runs at once)")
 
 
 if __name__ == "__main__":
