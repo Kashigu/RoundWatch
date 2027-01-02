@@ -111,7 +111,7 @@
     <string name="blinker_not_signalled">não sinalizou</string>
     <string name="blinker_cant_tell">não deu para ver</string>
     <string name="blinker_totals">Veículos: %1$d sinalizaram, %2$d falharam pelo menos um pisca, %3$d não deu para ver.</string>
-    <string name="no_blinker_short">Sem pisca (experimental)</string>
+    <string name="no_blinker_short">Sem pisca</string>
     <string name="law">Regra aplicada</string>
     <string name="snapshot_description">Imagem da câmara no momento da infração, com o caminho feito a vermelho e o correto a verde</string>
     <string name="snapshot_error">Não foi possível carregar a imagem.</string>

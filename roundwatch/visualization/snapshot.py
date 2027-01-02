@@ -15,6 +15,18 @@ from roundwatch.perception.camera import PinholeCamera
 
 RED, GREEN = (40, 40, 230), (80, 200, 80)  # BGR
 SNAPSHOT_SIZE = (1280, 720)
+SMOOTH_FRAMES = 10  # positions averaged on each side of a driven path's point (0.5 s at 20 FPS)
+
+
+def smooth_path(path: Sequence[Tuple[float, float]], reach: int = SMOOTH_FRAMES) -> np.ndarray:
+    """A driven path without the tracker's jitter, for drawing only: verdicts use the original positions.
+
+    Each point becomes the mean of its neighbours, ``reach`` on each side; fewer near the ends, which stay put.
+    """
+    points = np.asarray(path, dtype=float).reshape(-1, 2)
+    last = len(points) - 1
+    reaches = [min(reach, i, last - i) for i in range(len(points))]
+    return np.array([points[i - r:i + r + 1].mean(axis=0) for i, r in enumerate(reaches)]).reshape(-1, 2)
 
 
 def draw_path(image: np.ndarray, camera: PinholeCamera, path: Sequence[Tuple[float, float]], color,
@@ -36,7 +48,7 @@ def render_snapshot(image: np.ndarray, camera: PinholeCamera, driven: Sequence[T
     out = image.copy()
     width = max(3, round(out.shape[1] / 320))
     draw_path(out, camera, legal, GREEN, width + 2)
-    draw_path(out, camera, driven, RED, width)
+    draw_path(out, camera, smooth_path(driven), RED, width)
     if box is not None:
         cv2.rectangle(out, tuple(map(int, box[:2])), tuple(map(int, box[2:4])), RED, width)
     out = cv2.resize(out, SNAPSHOT_SIZE, interpolation=cv2.INTER_AREA)

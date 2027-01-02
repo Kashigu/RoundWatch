@@ -12,6 +12,7 @@ from roundwatch.blinkers.rule import LANE_CHANGE, RING_EXIT
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.simulation.maps import get_map
+from roundwatch.visualization.snapshot import smooth_path
 
 INFRACTION = {"is_compliant": False, "label": "INFRACTION_OUTER_MISUSE", "citation": "Art. 14.º-A",
               "confidence": 0.9, "reason": "", "features": {"entry_leg": "E", "exit_leg": "W", "exit_number": 2}}
@@ -137,3 +138,14 @@ def test_live_video_frames_are_served_per_camera():
         assert frames[1].max() == 0  # the live window's own frame is not drawn on
     finally:
         feed.close()
+
+
+def test_drawn_path_loses_the_jitter_but_keeps_the_curve_and_its_ends():
+    angles = np.linspace(0, np.pi, 160)  # half a turn of a 20 m ring, 8 s at 20 FPS
+    true_path = 20 * np.column_stack([np.cos(angles), np.sin(angles)])
+    tracked = true_path + np.random.default_rng(0).normal(0, 0.5, true_path.shape)
+    drawn = smooth_path(tracked)
+    assert np.allclose(drawn[[0, -1]], tracked[[0, -1]])
+    off = np.linalg.norm(drawn - true_path, axis=1)[10:-10]
+    assert off.max() < 0.6 and off.mean() < 0.3
+    assert len(smooth_path([])) == 0 and len(smooth_path([(1.0, 2.0)])) == 1

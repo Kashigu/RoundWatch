@@ -45,7 +45,7 @@ from roundwatch.blinkers.rule import CANNOT_TELL, NOT_SIGNALLED, SIGNALLED
 from roundwatch.compliance.lane_map import LaneMap
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
-from roundwatch.visualization.snapshot import GREEN, RED, draw_path, encode_jpeg, fully_visible, render_snapshot
+from roundwatch.visualization.snapshot import GREEN, RED, draw_path, encode_jpeg, fully_visible, render_snapshot, smooth_path
 
 BLUE = (255, 140, 0)  # BGR: path of a selected vehicle that has not broken the rule (as the live view's trail)
 
@@ -314,7 +314,8 @@ class LiveAppFeed:
                 if legal:
                     draw_path(frame, self.cameras[cam], legal, GREEN, 6)
                 colour = RED if verdict.get("label", "").startswith("INFRACTION") else BLUE
-                draw_path(frame, self.cameras[cam], [(p[0], p[1]) for p in trajectories.get(tid, [])], colour, 4)
+                driven = smooth_path([(p[0], p[1]) for p in trajectories.get(tid, [])])
+                draw_path(frame, self.cameras[cam], driven, colour, 4)
             scale = STREAM_SIZE[0] / frame.shape[1]
             key = "active_s" if cam == 1 else "active_n"
             boxes = [[trk["id"], *(int(round(v * scale)) for v in trk[key][:4])]
