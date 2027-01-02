@@ -104,16 +104,14 @@
     <string name="seen_at">Hora na gravação</string>
     <string name="not_seen">Não vista</string>
     <string name="blinker">Pisca (experimental)</string>
-    <string name="blinker_value">%1$s (%2$s)</string>
-    <string name="blinker_signalled">Sinalizou</string>
-    <string name="blinker_not_signalled">Não sinalizou</string>
-    <string name="blinker_cant_tell">Não deu para ver</string>
-    <string name="lane_changes_at">%1$s, às %2$s</string>
+    <string name="blinker_move">%1$s · %2$s: %3$s</string>
+    <string name="move_lane_change">Mudança de via</string>
+    <string name="move_exit">Saída da rotunda</string>
+    <string name="blinker_signalled">sinalizou</string>
+    <string name="blinker_not_signalled">não sinalizou</string>
+    <string name="blinker_cant_tell">não deu para ver</string>
+    <string name="blinker_totals">Veículos: %1$d sinalizaram, %2$d falharam pelo menos um pisca, %3$d não deu para ver.</string>
     <string name="no_blinker_short">Sem pisca (experimental)</string>
-    <plurals name="lane_changes">
-        <item quantity="one">%d mudança de via</item>
-        <item quantity="other">%d mudanças de via</item>
-    </plurals>
     <string name="law">Regra aplicada</string>
     <string name="snapshot_description">Imagem da câmara no momento da infração, com o caminho feito a vermelho e o correto a verde</string>
     <string name="snapshot_error">Não foi possível carregar a imagem.</string>

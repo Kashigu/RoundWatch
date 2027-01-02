@@ -72,15 +72,15 @@ fun Context.entryText(vehicle: VehicleResult): String = listOfNotNull(
     if (vehicle.blinker == Blinker.NOT_SIGNALLED) getString(R.string.no_blinker_short) else null,
 ).joinToString(" · ")
 
-/** "Não sinalizou (2 mudanças de via)" for the detail screen. */
-fun Context.blinkerText(vehicle: VehicleResult): String? {
-    val answer = when (vehicle.blinker ?: return null) {
-        Blinker.SIGNALLED -> R.string.blinker_signalled
-        Blinker.NOT_SIGNALLED -> R.string.blinker_not_signalled
-        Blinker.CANT_TELL -> R.string.blinker_cant_tell
-    }
-    val count = resources.getQuantityString(R.plurals.lane_changes, vehicle.laneChanges, vehicle.laneChanges)
-    val changes = if (vehicle.laneChangeTimes.isEmpty()) count
-    else getString(R.string.lane_changes_at, count, vehicle.laneChangeTimes.joinToString(", ") { clock(it) })
-    return getString(R.string.blinker_value, getString(answer), changes)
+/** One line per move: "0:28 · Mudança de via: sinalizou". Null if there is nothing to show. */
+fun Context.blinkerText(vehicle: VehicleResult): String? =
+    vehicle.blinkerMoves.sortedBy { it.time }.joinToString("\n") {
+        val move = getString(if (it.leftRing) R.string.move_exit else R.string.move_lane_change)
+        getString(R.string.blinker_move, clock(it.time), move, getString(it.blinker.text()))
+    }.ifEmpty { null }
+
+private fun Blinker.text() = when (this) {
+    Blinker.SIGNALLED -> R.string.blinker_signalled
+    Blinker.NOT_SIGNALLED -> R.string.blinker_not_signalled
+    Blinker.CANT_TELL -> R.string.blinker_cant_tell
 }

@@ -202,7 +202,7 @@
                     tools:text="0:07" />
             </LinearLayout>
 
-            <!-- Stacked: the answer can be too long to share a line with its name -->
+            <!-- Stacked: one line per move, too long to share a line with the name -->
             <LinearLayout
                 android:id="@+id/blinker_row"
                 style="@style/FactRow"
@@ -221,7 +221,7 @@
                     style="@style/FactValue"
                     android:layout_width="match_parent"
                     android:layout_marginTop="2dp"
-                    tools:text="Não sinalizou (1 mudança de via, às 0:28)" />
+                    tools:text="0:28 · Mudança de via: sinalizou" />
             </LinearLayout>
 
             <LinearLayout

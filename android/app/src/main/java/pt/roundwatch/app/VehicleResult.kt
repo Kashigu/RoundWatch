@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 enum class Verdict { COMPLIANT, INFRACTION, NOT_JUDGED }
 
-/** What the blinker CNN (roundwatch/blinkers/live.py) saw before the car's lane changes on the ring. */
+/** What the blinker check (roundwatch/blinkers/checker.py) saw before a car's lane changes and its exit. */
 enum class Blinker(val key: String) {
     SIGNALLED("signalled"), NOT_SIGNALLED("not signalled"), CANT_TELL("can't tell");
 
@@ -13,6 +13,9 @@ enum class Blinker(val key: String) {
         fun from(key: String?) = entries.firstOrNull { it.key == key }
     }
 }
+
+/** A lane change or, if [leftRing], the exit from the ring: both have to be signalled. */
+data class BlinkerMove(val time: Float, val leftRing: Boolean, val blinker: Blinker)
 
 /** Position on the road in metres (CARLA frame: x to the right, y down on the map). */
 data class Point(val x: Float, val y: Float)
@@ -32,11 +35,9 @@ data class VehicleResult(
     val exitNumber: Int?,
     val path: List<TrackPoint>,
     val review: Review? = null,
-    /** Null when the car did not change lanes on the ring, or nobody ran the blinker CNN. */
+    /** One answer for all the [blinkerMoves]; null when there are none or blinkers were not checked. */
     val blinker: Blinker? = null,
-    val laneChanges: Int = 0,
-    /** Seconds into the session of each lane change, for the detail screen. */
-    val laneChangeTimes: List<Float> = emptyList(),
+    val blinkerMoves: List<BlinkerMove> = emptyList(),
 ) {
     /** The pipeline also sets is_compliant on cars it could not judge, so the label decides. */
     val verdict: Verdict
@@ -77,8 +78,11 @@ object ResultsParser {
                     TrackPoint(it.point(), it.getDouble(2).toFloat())
                 },
                 blinker = Blinker.from(blinker?.optString("result")),
-                laneChanges = blinker?.optInt("lane_changes") ?: 0,
-                laneChangeTimes = blinker?.optJSONArray("changes").objects().map { it.getDouble("time_s").toFloat() },
+                blinkerMoves = blinker?.optJSONArray("moves").objects().mapNotNull { move ->
+                    Blinker.from(move.getString("blinker"))?.let {
+                        BlinkerMove(move.getDouble("time_s").toFloat(), move.getString("kind") == "ring exit", it)
+                    }
+                },
             )
         }.sortedBy { it.id }.toList()
     }

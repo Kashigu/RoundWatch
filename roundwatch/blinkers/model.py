@@ -18,7 +18,8 @@ from torch import nn
 from roundwatch.paths import MODELS_DIR
 
 # Constants
-DEFAULT_WEIGHTS = MODELS_DIR / "blinker_cnn.pt"
+DEFAULT_WEIGHTS = MODELS_DIR / "blinker_cnn_faint_seed2.pt"  # best validation scores of the trained variants
+TRAINED_WEIGHTS = MODELS_DIR / "blinker_cnn.pt"  # where train.py writes, so that it never replaces the ones in use
 INPUT_SIZE_PX = 384  # 96 % of the dataset's crops fit without shrinking
 PADDING_VALUE = 114  # grey
 BLOCK_CHANNELS = (16, 32, 64, 96, 128)  # each block halves the resolution

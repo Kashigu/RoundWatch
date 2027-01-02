@@ -8,6 +8,7 @@ import urllib.request
 import numpy as np
 
 from roundwatch.app_feed import LiveAppFeed, blinker_summary, describe_roundabout, is_final, vehicle_entry
+from roundwatch.blinkers.rule import LANE_CHANGE, RING_EXIT
 from roundwatch.compliance.lane_rules import LaneRuleEngine
 from roundwatch.perception.camera import PinholeCamera
 from roundwatch.simulation.maps import get_map
@@ -60,33 +61,33 @@ def test_infraction_is_published_once_with_an_image():
     assert feed.state.infractions["7"]["legal_path"]
 
 
-def lane_change(vehicle_id: int, answer: str, time_s: float = 3.0) -> dict:
+def move(vehicle_id: int, answer: str, time_s: float = 3.0, kind: str = LANE_CHANGE) -> dict:
     """What BlinkerVerdict.as_dict gives the feed (only the keys it reads)."""
-    return {"vehicle_id": vehicle_id, "time_s": time_s, "direction": "right", "zone": "ring", "blinker": answer}
+    return {"vehicle_id": vehicle_id, "time_s": time_s, "kind": kind, "direction": "right", "blinker": answer}
 
 
-def test_one_unsignalled_lane_change_decides_the_blinker():
+def test_one_unsignalled_move_decides_the_blinker():
     assert blinker_summary([]) is None
-    assert blinker_summary([lane_change(1, "signalled")])["result"] == "signalled"
-    summary = blinker_summary([lane_change(1, "signalled"), lane_change(1, "can't tell"),
-                               lane_change(1, "not signalled", 5.0)])
-    assert summary["result"] == "not signalled" and summary["lane_changes"] == 3
-    assert summary["changes"][2] == {"time_s": 5.0, "direction": "right", "zone": "ring", "blinker": "not signalled"}
+    assert blinker_summary([move(1, "signalled")])["result"] == "signalled"
+    summary = blinker_summary([move(1, "signalled"), move(1, "can't tell"),
+                               move(1, "not signalled", 5.0, RING_EXIT)])
+    assert summary["result"] == "not signalled" and len(summary["moves"]) == 3
+    assert summary["moves"][2] == {"time_s": 5.0, "kind": RING_EXIT, "direction": "right", "blinker": "not signalled"}
 
 
 def test_blinker_answer_goes_with_the_vehicle_and_updates_it_later():
     feed = make_feed()
     frames = {1: np.zeros((720, 1280, 3), np.uint8)}
     compliant = dict(INFRACTION, is_compliant=True, label="COMPLIANT_EXIT_2PLUS")
-    feed.add_blinker(lane_change(4, "signalled"))
+    feed.add_blinker(move(4, "signalled"))
     feed.update(0, frames, [], {4: compliant}, {4: [(0.0, -20.0, 0.0)]})
     assert feed.state.results["4"]["blinker"]["result"] == "signalled"
 
     version = feed.state.version
-    feed.add_blinker(lane_change(4, "not signalled"))  # confirmed after the car was sent
+    feed.add_blinker(move(4, "not signalled", kind=RING_EXIT))  # confirmed after the car was sent
     assert feed.state.results["4"]["blinker"]["result"] == "not signalled"
     assert feed.state.version == version + 1
-    feed.add_blinker(lane_change(9, "not signalled"))  # not sent yet: kept for later
+    feed.add_blinker(move(9, "not signalled"))  # not sent yet: kept for later
     assert "9" not in feed.state.results
 
 

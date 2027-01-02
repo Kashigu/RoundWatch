@@ -33,12 +33,15 @@ class ResultsParserTest {
     @Test
     fun readsTheBlinkerVerdict() {
         val withBlinker = """{"5": {"is_compliant": true, "label": "COMPLIANT_EXIT_2PLUS", "citation": "",
-            "blinker": {"result": "not signalled", "lane_changes": 2,
-                        "changes": [{"time_s": 12.5, "blinker": "signalled"}, {"time_s": 20.0, "blinker": "not signalled"}]}}}"""
+            "blinker": {"result": "not signalled", "moves": [
+                {"time_s": 12.5, "kind": "lane change", "direction": "right", "blinker": "signalled"},
+                {"time_s": 20.0, "kind": "ring exit", "direction": "right", "blinker": "not signalled"}]}}}"""
         val vehicle = ResultsParser.parse(withBlinker, "{}").single()
         assertEquals(Blinker.NOT_SIGNALLED, vehicle.blinker)
-        assertEquals(2, vehicle.laneChanges)
-        assertEquals(listOf(12.5f, 20f), vehicle.laneChangeTimes)
+        assertEquals(
+            listOf(BlinkerMove(12.5f, false, Blinker.SIGNALLED), BlinkerMove(20f, true, Blinker.NOT_SIGNALLED)),
+            vehicle.blinkerMoves,
+        )
         assertNull(ResultsParser.parse(compliance, tracks).first().blinker)
     }
 

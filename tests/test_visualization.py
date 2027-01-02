@@ -162,13 +162,20 @@ def test_corridor_polygons_handles_jitter_and_full_loop_holes(two_lane_south):
     assert out[cv, cu].sum() == 0  # central island is NOT filled
 
 
-def lane_change(answer, time_s=21.2):
-    return {"vehicle_id": 3, "blinker": answer, "direction": "right", "time_s": time_s}
+def lane_change(answer, time_s=21.2, kind="lane change"):
+    return {"vehicle_id": 3, "blinker": answer, "kind": kind, "direction": "right", "time_s": time_s}
+
+
+def test_vehicle_card_says_which_move_was_not_signalled():
+    from roundwatch.visualization.vehicle_card import blinker_line
+
+    text, _ = blinker_line([lane_change("not signalled"), lane_change("not signalled", 30.0, "ring exit")])
+    assert "lane change right at 21.2 s, leaving the ring at 30.0 s" in text
 
 
 @pytest.mark.parametrize("answers, starts, infraction", [
     (None, "Blinker: not checked", False),
-    ([], "Blinker: no lane change seen", False),
+    ([], "Blinker: no lane change or exit seen", False),
     (["signalled"], "Blinker: OK", False),
     (["can't tell"], "Blinker: can't tell for 1 of 1", False),
     (["signalled", "can't tell"], "Blinker: can't tell for 1 of 2", False),

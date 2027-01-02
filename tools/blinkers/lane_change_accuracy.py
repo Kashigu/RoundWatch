@@ -1,11 +1,13 @@
-"""How well does the real-time lane change detector (roundwatch/blinkers/runtime.py) find the true lane changes?
+"""How well does the real-time lane change detector (roundwatch/blinkers/runtime.py) find the true lane changes and ring exits?
 
 Plan step 3 (docs/blinkers/cnn_plan.md). Reads one run of a blinker recording (record_pair.py: <run>/gt.jsonl and the
 south/north frames) and compares the detector's lane changes with the true ones.
 
 The true lane changes are SUMO's: each car's SUMO lane, looked up in the lane map, which knows which ring lane every
 junction lane belongs to. The dataset's finder (roundwatch/blinkers/lane_changes.py) compares lane numbers on one
-SUMO edge only, so it misses a change made as the car moves onto the next edge; the report counts how many.
+SUMO edge only, so it misses a change made as the car moves onto the next edge; the report counts how many. A true
+ring exit is a car whose SUMO lane goes from a ring lane to an exit lane, dated to the first frame its true position is
+off the ring: SUMO gives it the exit's lane where the junction starts, 1 to 3 s earlier. Exits get their own row.
 
     --positions gt       the detector gets the simulator's true positions: tests the detector and the lane map alone
     --positions tracked  YOLO + BoT-SORT + the cross-camera fusion, set up as in roundwatch/pipeline.py, give the
@@ -35,6 +37,7 @@ from typing import Callable, Optional, Sequence
 import cv2
 
 from roundwatch.blinkers.lane_changes import LaneChange, find_lane_changes
+from roundwatch.blinkers.rule import LANE_CHANGE, RING_EXIT
 from roundwatch.blinkers.runtime import (MAX_GAP_FRAMES, MIN_FRAMES_IN_OLD_LANE, MIN_LINE_DISTANCE_M, SETTLE_FRAMES,
                                          DetectedLaneChange, LaneChangeDetector)
 from roundwatch.compliance.lane_map import LaneMap, load_lane_map
@@ -116,9 +119,11 @@ def load_or_track(recording: Path, run: str, meta: dict, map_name: str, frame_co
 
 
 def true_lane_changes(frames: list[dict], lane_map: LaneMap) -> list[LaneChange]:
-    """Every change of a car's SUMO lane on one stretch of road (zone, leg, lanes), looked up in the lane map."""
+    """Every change of a car's SUMO lane on one stretch of road (zone, leg, lanes), and every move from the ring to an
+    exit, looked up in the lane map."""
     lanes_by_id = {lane.lane_id: lane for lane in lane_map.lanes}
     last_lane: dict = {}
+    leaving = set()  # cars on an exit's SUMO lane that are still on the ring's surface
     changes = []
     for record in frames:
         for vehicle in record["vehicles"]:
@@ -131,6 +136,11 @@ def true_lane_changes(frames: list[dict], lane_map: LaneMap) -> list[LaneChange]
                     and previous.lane_from_inside != lane.lane_from_inside):
                 direction = "right" if lane.lane_from_inside > previous.lane_from_inside else "left"
                 changes.append(LaneChange(vehicle["sumo_id"], record["frame"], direction))
+            elif previous is not None and (previous.zone, lane.zone) == ("ring", "exit"):
+                leaving.add(vehicle["sumo_id"])
+            if vehicle["sumo_id"] in leaving and lane_map.locate(vehicle["x"], vehicle["y"]).zone == "exit":
+                leaving.remove(vehicle["sumo_id"])
+                changes.append(LaneChange(vehicle["sumo_id"], record["frame"], "right", RING_EXIT))
             last_lane[vehicle["sumo_id"]] = lane
     return changes
 
@@ -180,13 +190,14 @@ def detect_all(lane_map: LaneMap, positions: dict, settle_frames: int, line_dist
 
 def score(true_changes: list[LaneChange], detected: list[DetectedLaneChange],
           car_of: Callable[[DetectedLaneChange], Optional[str]], tracked_at: Callable[[str, int], bool]) -> dict:
-    """Pair each detected change with the nearest unpaired true change of the same car."""
+    """Pair each detected change with the nearest unpaired true change of the same car and kind."""
     unpaired = list(true_changes)
     found, false = [], []
     for change in detected:
         car = car_of(change)
         candidates = [true for true in unpaired
-                      if true.sumo_id == car and abs(change.frame - true.frame) <= MATCH_WINDOW_FRAMES]
+                      if true.sumo_id == car and true.kind == change.kind
+                      and abs(change.frame - true.frame) <= MATCH_WINDOW_FRAMES]
         if not candidates:
             false.append((change, car))
             continue
@@ -204,12 +215,16 @@ def spread(values: Sequence[int]) -> str:
     return f"{statistics.median(values):+.0f} ({min(values):+d}..{max(values):+d})"
 
 
-def print_row(settle_frames: int, line_distance_m: float, true_count: int, result: dict) -> None:
+def of_kind(changes: Sequence, kind: str) -> list:
+    return [change for change in changes if change.kind == kind]
+
+
+def print_row(kind: str, settle_frames: int, line_distance_m: float, true_count: int, result: dict) -> None:
     offsets = [change.frame - true.frame for true, change in result["found"]]
     lags = [change.confirmed_frame - change.frame for _, change in result["found"]]
     wrong_side = sum(true.direction != change.direction for true, change in result["found"])
     seen = true_count - len(result["not_tracked"])
-    print(f"{settle_frames:>6} {line_distance_m:>7.2f} | {true_count:>4} {len(result['not_tracked']):>7} "
+    print(f"{kind:<11} {settle_frames:>6} {line_distance_m:>7.2f} | {true_count:>4} {len(result['not_tracked']):>7} "
           f"{len(result['found']):>4}/{seen:<4} {len(result['missed']):>6} {len(result['false']):>5} "
           f"{wrong_side:>5} | {spread(offsets):>16} {spread(lags):>14}")
 
@@ -227,11 +242,12 @@ def print_details(lane_map: LaneMap, result: dict, true_position: Callable[[str,
         if items:
             print(f"\n{title}")
         for true in items:
-            print(f"  {true.sumo_id} frame {true.frame} {true.direction}, {where(true.sumo_id, true.frame)}")
+            print(f"  {true.sumo_id} frame {true.frame} {true.kind} {true.direction}, {where(true.sumo_id, true.frame)}")
     if result["false"]:
         print("\nFalse changes")
     for change, car in result["false"]:
-        print(f"  vehicle {change.vehicle_id} ({car or 'no true car'}) frame {change.frame} {change.direction} "
+        print(f"  vehicle {change.vehicle_id} ({car or 'no true car'}) frame {change.frame} {change.kind} "
+              f"{change.direction} "
               f"lane {change.from_lane}->{change.to_lane}, {change.zone}{'/' + change.leg if change.leg else ''}")
 
 
@@ -282,21 +298,24 @@ def main(argv: Sequence[str] | None = None) -> None:
             return any(abs(seen - frame) <= MATCH_WINDOW_FRAMES for seen in frames_of_car.get(sumo_id, []))
 
     print(f"{args.recording.name}, run {args.run}, {len(frames)} frames, {args.positions} positions, "
-          f"{len(true_changes)} true lane changes")
+          f"{len(of_kind(true_changes, LANE_CHANGE))} true lane changes, {len(of_kind(true_changes, RING_EXIT))} ring exits")
     print(f"dataset's finder: {len(dataset_changes)} lane changes, {shared_changes(true_changes, dataset_changes)} of "
           f"the true ones (it misses changes made while moving onto the next SUMO edge)")
-    print(" settle  line m |  true not_trk found/seen missed false wrong | offset (frames)     lag (frames)")
+    print("kind        settle  line m |  true not_trk found/seen missed false wrong | offset (frames)     lag (frames)")
     results = []
     for settle_frames in args.settle_frames:
         for line_distance_m in args.line_distance:
-            result = score(true_changes, detect_all(lane_map, positions, settle_frames, line_distance_m),
-                           car_of, tracked_at)
-            print_row(settle_frames, line_distance_m, len(true_changes), result)
-            results.append(result)
-    print("offset = detected first frame in the new lane - SUMO's; lag = frames until the change was known; "
+            detected = detect_all(lane_map, positions, settle_frames, line_distance_m)
+            for kind in (LANE_CHANGE, RING_EXIT):
+                true_of_kind = of_kind(true_changes, kind)
+                result = score(true_of_kind, of_kind(detected, kind), car_of, tracked_at)
+                print_row(kind, settle_frames, line_distance_m, len(true_of_kind), result)
+                results.append(result)
+    print("offset = detected first frame in the new lane or on the exit - the true one; lag = frames until the change was known; "
           "median (min..max)")
-    if len(results) == 1:
-        print_details(lane_map, results[0], lambda sumo_id, frame: car_position_at.get((sumo_id, frame)))
+    if len(args.settle_frames) == len(args.line_distance) == 1:
+        for result in results:
+            print_details(lane_map, result, lambda sumo_id, frame: car_position_at.get((sumo_id, frame)))
 
 
 if __name__ == "__main__":

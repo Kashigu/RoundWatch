@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import pt.roundwatch.app.databinding.ActivityStatsBinding
 import pt.roundwatch.app.databinding.ItemEntryStatBinding
 
@@ -28,6 +29,19 @@ class StatsActivity : AppCompatActivity() {
         showTotals(vehicles)
         showEntries(infractionsByEntry(roundabout, vehicles))
         showTime(infractionsOverTime(vehicles))
+        showBlinkers(vehicles)
+    }
+
+    /** Hidden when no vehicle was checked, as in the samples. */
+    private fun showBlinkers(vehicles: List<VehicleResult>) = with(binding) {
+        val answers = vehicles.mapNotNull { it.blinker }.groupingBy { it }.eachCount()
+        blinkerGroup.isVisible = answers.isNotEmpty()
+        blinkerTotals.text = getString(
+            R.string.blinker_totals,
+            answers[Blinker.SIGNALLED] ?: 0,
+            answers[Blinker.NOT_SIGNALLED] ?: 0,
+            answers[Blinker.CANT_TELL] ?: 0,
+        )
     }
 
     private fun showTotals(vehicles: List<VehicleResult>) = with(binding) {
